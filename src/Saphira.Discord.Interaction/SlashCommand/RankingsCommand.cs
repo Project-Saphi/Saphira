@@ -72,6 +72,9 @@ public class RankingsCommand(ISaphiApiClient client, PaginationComponentHandler 
             case "sr-pr":
                 await HandleSrPrRanking(rankingModeKey, title, isCountryRanking);
                 break;
+            case "percentile":
+                await HandlePercentileRanking(rankingModeKey, title, isCountryRanking);
+                break;
             default:
                 var errorAlert = new ErrorAlertEmbedBuilder("Unknown ranking type.");
                 await FollowupAsync(embed: errorAlert.Build());
@@ -219,6 +222,34 @@ public class RankingsCommand(ISaphiApiClient client, PaginationComponentHandler 
         await FollowupAsync(embed: embed, components: components);
     }
 
+    private async Task HandlePercentileRanking(string type, string title, bool isCountryRanking)
+    {
+        var result = await client.GetPercentileRankingsAsync(type: type);
+
+        if (!result.Success || result.Response == null)
+        {
+            var errorAlert = new ErrorAlertEmbedBuilder($"Failed to retrieve rankings: {result.ErrorMessage ?? "Unknown error"}");
+            await FollowupAsync(embed: errorAlert.Build());
+            return;
+        }
+
+        if (result.Response.Data.Count == 0)
+        {
+            var warningAlert = new WarningAlertEmbedBuilder("No rankings found.");
+            await FollowupAsync(embed: warningAlert.Build());
+            return;
+        }
+
+        var paginationBuilder = new ListPaginationBuilder<PercentileRanking>(paginationComponentHandler)
+            .WithItems(result.Response.Data)
+            .WithPageSize(EntriesPerPage)
+            .WithRenderPageCallback((pageData, pageNumber) => GetPercentileEmbed(pageData, pageNumber, title, isCountryRanking))
+            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
+
+        var (embed, components) = paginationBuilder.Build();
+        await FollowupAsync(embed: embed, components: components);
+    }
+
     private EmbedBuilder GetPointsEmbed(List<PointsRanking> data, int pageNumber, string title, bool isCountryRanking)
     {
         var placements = new List<string>();
@@ -303,6 +334,22 @@ public class RankingsCommand(ISaphiApiClient client, PaginationComponentHandler 
         }
 
         return BuildEmbed(title, pageNumber, placements, names, values, isCountryRanking, ":checkered_flag:", "SR:PR");
+    }
+
+    private EmbedBuilder GetPercentileEmbed(List<PercentileRanking> data, int pageNumber, string title, bool isCountryRanking)
+    {
+        var placements = new List<string>();
+        var names = new List<string>();
+        var values = new List<string>();
+
+        foreach (var entry in data)
+        {
+            placements.Add(RankFormatter.ToMedalFormat(entry.Placement));
+            names.Add(BuildNameString(entry.Name, entry.CountryName, isCountryRanking));
+            values.Add(entry.Percentile.ToString("F3", CultureInfo.InvariantCulture));
+        }
+
+        return BuildEmbed(title, pageNumber, placements, names, values, isCountryRanking, ":bar_chart:", "Percentile");
     }
 
     private string BuildNameString(string? name, string? countryName, bool isCountryRanking)

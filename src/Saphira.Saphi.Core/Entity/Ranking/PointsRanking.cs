@@ -26,19 +26,13 @@ public class PointsRanking
     public int TracksSubmitted { get; set; }
 
     [JsonPropertyName("total_tracks")]
-    public int TotalTracks { get; set; }
+    public int? TotalTracks { get; set; }
 
     [JsonPropertyName("points")]
     public int Points { get; set; }
 
     [JsonPropertyName("points_by_category")]
     public Dictionary<string, int?>? PointsByCategory { get; set; }
-
-    [JsonPropertyName("first_places")]
-    public int? FirstPlaces { get; set; }
-
-    [JsonPropertyName("podium_finishes")]
-    public int? PodiumFinishes { get; set; }
 
     [JsonPropertyName("player_count")]
     public int? PlayerCount { get; set; }

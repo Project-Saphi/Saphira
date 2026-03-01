@@ -29,5 +29,5 @@ public class Player
     public int Status { get; set; }
 
     [JsonPropertyName("discord_id")]
-    public string? DiscordId { get; set; }
+    public long? DiscordId { get; set; }
 }

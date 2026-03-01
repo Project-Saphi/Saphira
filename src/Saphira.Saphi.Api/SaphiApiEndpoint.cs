@@ -20,4 +20,6 @@ public static class SaphiApiEndpoint
     public const string RankingsAverageRank = "api/v2/rankings/average-rank";
     public const string RankingsTotalTime = "api/v2/rankings/total-time";
     public const string RankingsSrPr = "api/v2/rankings/sr-pr";
+    public const string RankingsMedalTable = "api/v2/rankings/medal-table";
+    public const string RankingsPercentile = "api/v2/rankings/percentile";
 }

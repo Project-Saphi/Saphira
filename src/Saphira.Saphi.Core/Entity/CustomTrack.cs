@@ -13,20 +13,14 @@ public class CustomTrack
     [JsonPropertyName("author")]
     public string Author { get; set; }
 
-    [JsonPropertyName("crc32_hash")]
-    public long? Crc32Hash { get; set; }
-
     [JsonPropertyName("is_active")]
     public bool IsActive { get; set; }
 
-    [JsonPropertyName("has_files")]
-    public bool HasFiles { get; set; }
+    [JsonPropertyName("has_leaderboard")]
+    public bool HasLeaderboard { get; set; }
 
-    [JsonPropertyName("file_1_name")]
-    public string? File1Name { get; set; }
-
-    [JsonPropertyName("file_2_name")]
-    public string? File2Name { get; set; }
+    [JsonPropertyName("created_at")]
+    public string? CreatedAt { get; set; }
 
     [JsonPropertyName("submission_count")]
     public int SubmissionCount { get; set; }

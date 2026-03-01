@@ -66,4 +66,7 @@ public class TrackLeaderboardEntry
 
     [JsonPropertyName("points")]
     public int? Points { get; set; }
+
+    [JsonPropertyName("percentile")]
+    public double? Percentile { get; set; }
 }
