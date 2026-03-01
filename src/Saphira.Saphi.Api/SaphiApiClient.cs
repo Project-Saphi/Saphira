@@ -64,6 +64,10 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<CustomTrack>>> GetCustomTracksAsync(
         int? page = null,
         int? perPage = null,
+        string? name = null,
+        int? authorId = null,
+        bool? isActive = null,
+        bool? hasLeaderboard = null,
         TimeSpan? cacheDuration = null,
         bool forceRefresh = false)
     {
@@ -75,7 +79,19 @@ public class SaphiApiClient : ISaphiApiClient
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:custom_tracks", page ?? 1, perPage ?? 100);
+        if (!string.IsNullOrWhiteSpace(name))
+            queryParams["name"] = name;
+
+        if (authorId.HasValue)
+            queryParams["author_id"] = authorId.Value;
+
+        if (isActive.HasValue)
+            queryParams["is_active"] = isActive.Value;
+
+        if (hasLeaderboard.HasValue)
+            queryParams["has_leaderboard"] = hasLeaderboard.Value;
+
+        var cacheKey = BuildCacheKey("api:custom_tracks", page ?? 1, perPage ?? 100, name, authorId, isActive, hasLeaderboard);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<CustomTrack>>(SaphiApiEndpoint.Tracks, queryParams)
@@ -319,7 +335,7 @@ public class SaphiApiClient : ISaphiApiClient
         string? username = null,
         int? countryId = null,
         int? statusId = null,
-        string? discordId = null,
+        long? discordId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -339,8 +355,8 @@ public class SaphiApiClient : ISaphiApiClient
         if (statusId.HasValue)
             queryParams["status_id"] = statusId.Value;
 
-        if (!string.IsNullOrWhiteSpace(discordId))
-            queryParams["discord_id"] = discordId;
+        if (discordId.HasValue)
+            queryParams["discord_id"] = discordId.Value;
 
         if (page.HasValue)
             queryParams["page"] = page.Value;
@@ -427,6 +443,8 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<PointsRanking>>> GetPointsRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -440,13 +458,19 @@ public class SaphiApiClient : ISaphiApiClient
         if (!string.IsNullOrWhiteSpace(category))
             queryParams["category"] = category;
 
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
         if (page.HasValue)
             queryParams["page"] = page.Value;
 
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:rankings:points", type, category, page ?? 1, perPage ?? 150);
+        var cacheKey = BuildCacheKey("api:rankings:points", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<PointsRanking>>(SaphiApiEndpoint.RankingsPoints, queryParams)
@@ -460,6 +484,8 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<AverageFinishRanking>>> GetAverageFinishRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -473,13 +499,19 @@ public class SaphiApiClient : ISaphiApiClient
         if (!string.IsNullOrWhiteSpace(category))
             queryParams["category"] = category;
 
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
         if (page.HasValue)
             queryParams["page"] = page.Value;
 
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:rankings:average_finish", type, category, page ?? 1, perPage ?? 150);
+        var cacheKey = BuildCacheKey("api:rankings:average_finish", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<AverageFinishRanking>>(SaphiApiEndpoint.RankingsAverageFinish, queryParams)
@@ -493,6 +525,8 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<AverageRankRanking>>> GetAverageRankRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -506,13 +540,19 @@ public class SaphiApiClient : ISaphiApiClient
         if (!string.IsNullOrWhiteSpace(category))
             queryParams["category"] = category;
 
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
         if (page.HasValue)
             queryParams["page"] = page.Value;
 
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:rankings:average_rank", type, category, page ?? 1, perPage ?? 150);
+        var cacheKey = BuildCacheKey("api:rankings:average_rank", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<AverageRankRanking>>(SaphiApiEndpoint.RankingsAverageRank, queryParams)
@@ -526,6 +566,8 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<TotalTimeRanking>>> GetTotalTimeRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -539,13 +581,19 @@ public class SaphiApiClient : ISaphiApiClient
         if (!string.IsNullOrWhiteSpace(category))
             queryParams["category"] = category;
 
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
         if (page.HasValue)
             queryParams["page"] = page.Value;
 
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:rankings:total_time", type, category, page ?? 1, perPage ?? 150);
+        var cacheKey = BuildCacheKey("api:rankings:total_time", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<TotalTimeRanking>>(SaphiApiEndpoint.RankingsTotalTime, queryParams)
@@ -559,6 +607,8 @@ public class SaphiApiClient : ISaphiApiClient
     public async Task<SaphiApiResult<SaphiApiResponse<SrPrRanking>>> GetSrPrRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -572,19 +622,107 @@ public class SaphiApiClient : ISaphiApiClient
         if (!string.IsNullOrWhiteSpace(category))
             queryParams["category"] = category;
 
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
         if (page.HasValue)
             queryParams["page"] = page.Value;
 
         if (perPage.HasValue)
             queryParams["per_page"] = perPage.Value;
 
-        var cacheKey = BuildCacheKey("api:rankings:sr_pr", type, category, page ?? 1, perPage ?? 150);
+        var cacheKey = BuildCacheKey("api:rankings:sr_pr", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
 
         return forceRefresh
             ? await GetAsync<SaphiApiResponse<SrPrRanking>>(SaphiApiEndpoint.RankingsSrPr, queryParams)
             : await GetCachedAsync(
                 cacheKey,
                 () => GetAsync<SaphiApiResponse<SrPrRanking>>(SaphiApiEndpoint.RankingsSrPr, queryParams),
+                cacheDuration ?? DefaultCacheDuration.Ranking
+            );
+    }
+
+    public async Task<SaphiApiResult<SaphiApiResponse<MedalTableRanking>>> GetMedalTableRankingsAsync(
+        string? type = null,
+        string? category = null,
+        int? countryId = null,
+        int? engineId = null,
+        int? page = null,
+        int? perPage = null,
+        TimeSpan? cacheDuration = null,
+        bool forceRefresh = false)
+    {
+        var queryParams = new Dictionary<string, object>();
+
+        if (!string.IsNullOrWhiteSpace(type))
+            queryParams["type"] = type;
+
+        if (!string.IsNullOrWhiteSpace(category))
+            queryParams["category"] = category;
+
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
+        if (page.HasValue)
+            queryParams["page"] = page.Value;
+
+        if (perPage.HasValue)
+            queryParams["per_page"] = perPage.Value;
+
+        var cacheKey = BuildCacheKey("api:rankings:medal_table", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
+
+        return forceRefresh
+            ? await GetAsync<SaphiApiResponse<MedalTableRanking>>(SaphiApiEndpoint.RankingsMedalTable, queryParams)
+            : await GetCachedAsync(
+                cacheKey,
+                () => GetAsync<SaphiApiResponse<MedalTableRanking>>(SaphiApiEndpoint.RankingsMedalTable, queryParams),
+                cacheDuration ?? DefaultCacheDuration.Ranking
+            );
+    }
+
+    public async Task<SaphiApiResult<SaphiApiResponse<PercentileRanking>>> GetPercentileRankingsAsync(
+        string? type = null,
+        string? category = null,
+        int? countryId = null,
+        int? engineId = null,
+        int? page = null,
+        int? perPage = null,
+        TimeSpan? cacheDuration = null,
+        bool forceRefresh = false)
+    {
+        var queryParams = new Dictionary<string, object>();
+
+        if (!string.IsNullOrWhiteSpace(type))
+            queryParams["type"] = type;
+
+        if (!string.IsNullOrWhiteSpace(category))
+            queryParams["category"] = category;
+
+        if (countryId.HasValue)
+            queryParams["country"] = countryId.Value;
+
+        if (engineId.HasValue)
+            queryParams["engine"] = engineId.Value;
+
+        if (page.HasValue)
+            queryParams["page"] = page.Value;
+
+        if (perPage.HasValue)
+            queryParams["per_page"] = perPage.Value;
+
+        var cacheKey = BuildCacheKey("api:rankings:percentile", type, category, countryId, engineId, page ?? 1, perPage ?? 150);
+
+        return forceRefresh
+            ? await GetAsync<SaphiApiResponse<PercentileRanking>>(SaphiApiEndpoint.RankingsPercentile, queryParams)
+            : await GetCachedAsync(
+                cacheKey,
+                () => GetAsync<SaphiApiResponse<PercentileRanking>>(SaphiApiEndpoint.RankingsPercentile, queryParams),
                 cacheDuration ?? DefaultCacheDuration.Ranking
             );
     }

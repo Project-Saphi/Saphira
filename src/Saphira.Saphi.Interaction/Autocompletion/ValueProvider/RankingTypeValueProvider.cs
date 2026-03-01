@@ -12,7 +12,8 @@ public class RankingTypeValueProvider : IValueProvider
         { 2, "average-finish" },
         { 3, "average-rank" },
         { 4, "total-time" },
-        { 5, "sr-pr" }
+        { 5, "sr-pr" },
+        { 6, "percentile" }
     };
 
     public static readonly Dictionary<int, string> RankingTypeDisplayNames = new()
@@ -21,7 +22,8 @@ public class RankingTypeValueProvider : IValueProvider
         { 2, "Average Finish" },
         { 3, "Average Rank" },
         { 4, "Total Time" },
-        { 5, "SR:PR" }
+        { 5, "SR:PR" },
+        { 6, "Percentile" }
     };
 
     public Task<List<Value>> GetValuesAsync()

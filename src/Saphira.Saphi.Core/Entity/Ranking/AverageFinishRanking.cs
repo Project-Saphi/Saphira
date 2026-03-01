@@ -26,7 +26,7 @@ public class AverageFinishRanking
     public int TracksSubmitted { get; set; }
 
     [JsonPropertyName("total_tracks")]
-    public int TotalTracks { get; set; }
+    public int? TotalTracks { get; set; }
 
     [JsonPropertyName("average_finish")]
     public double Average { get; set; }

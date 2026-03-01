@@ -26,7 +26,7 @@ public class SrPrRanking
     public int TracksSubmitted { get; set; }
 
     [JsonPropertyName("total_tracks")]
-    public int TotalTracks { get; set; }
+    public int? TotalTracks { get; set; }
 
     [JsonPropertyName("sr_pr")]
     public double SrPr { get; set; }

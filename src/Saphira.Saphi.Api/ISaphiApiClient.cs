@@ -17,6 +17,10 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<CustomTrack>>> GetCustomTracksAsync(
         int? page = null,
         int? perPage = null,
+        string? name = null,
+        int? authorId = null,
+        bool? isActive = null,
+        bool? hasLeaderboard = null,
         TimeSpan? cacheDuration = null,
         bool forceRefresh = false);
 
@@ -93,7 +97,7 @@ public interface ISaphiApiClient
         string? username = null,
         int? countryId = null,
         int? statusId = null,
-        string? discordId = null,
+        long? discordId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -116,6 +120,8 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<PointsRanking>>> GetPointsRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -124,6 +130,8 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<AverageFinishRanking>>> GetAverageFinishRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -132,6 +140,8 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<AverageRankRanking>>> GetAverageRankRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -140,6 +150,8 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<TotalTimeRanking>>> GetTotalTimeRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
@@ -148,6 +160,28 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<SrPrRanking>>> GetSrPrRankingsAsync(
         string? type = null,
         string? category = null,
+        int? countryId = null,
+        int? engineId = null,
+        int? page = null,
+        int? perPage = null,
+        TimeSpan? cacheDuration = null,
+        bool forceRefresh = false);
+
+    Task<SaphiApiResult<SaphiApiResponse<MedalTableRanking>>> GetMedalTableRankingsAsync(
+        string? type = null,
+        string? category = null,
+        int? countryId = null,
+        int? engineId = null,
+        int? page = null,
+        int? perPage = null,
+        TimeSpan? cacheDuration = null,
+        bool forceRefresh = false);
+
+    Task<SaphiApiResult<SaphiApiResponse<PercentileRanking>>> GetPercentileRankingsAsync(
+        string? type = null,
+        string? category = null,
+        int? countryId = null,
+        int? engineId = null,
         int? page = null,
         int? perPage = null,
         TimeSpan? cacheDuration = null,
