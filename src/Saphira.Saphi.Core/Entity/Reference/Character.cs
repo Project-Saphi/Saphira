@@ -11,13 +11,13 @@ public class Character
     public int GameId { get; set; }
 
     [JsonPropertyName("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [JsonPropertyName("default_engine_id")]
     public int DefaultEngineId { get; set; }
 
     [JsonPropertyName("engine_name")]
-    public string EngineName { get; set; }
+    public string EngineName { get; set; } = "";
 
     [JsonPropertyName("submission_count")]
     public int SubmissionCount { get; set; }

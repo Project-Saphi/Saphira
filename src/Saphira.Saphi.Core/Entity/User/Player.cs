@@ -8,16 +8,16 @@ public class Player
     public int Id { get; set; }
 
     [JsonPropertyName("username")]
-    public string Username { get; set; }
+    public string Username { get; set; } = "";
 
     [JsonPropertyName("display_name")]
     public string? DisplayName { get; set; }
 
     [JsonPropertyName("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [JsonPropertyName("created_at")]
-    public string CreatedAt { get; set; }
+    public string CreatedAt { get; set; } = "";
 
     [JsonPropertyName("country_id")]
     public int? CountryId { get; set; }

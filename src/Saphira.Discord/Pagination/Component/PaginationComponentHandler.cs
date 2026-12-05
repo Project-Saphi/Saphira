@@ -1,26 +1,34 @@
-﻿using Discord.WebSocket;
+using Discord;
+using Discord.WebSocket;
+using Saphira.Core.Logging;
+using System.Collections.Concurrent;
 
 namespace Saphira.Discord.Pagination.Component;
 
-public class PaginationComponentHandler
+public class PaginationComponentHandler(IMessageLogger logger)
 {
-    private readonly Dictionary<Guid, PaginationState> _paginationStates = [];
-    private readonly Dictionary<Guid, DateTime> _registrationTimes = [];
-    private readonly Dictionary<Guid, CancellationTokenSource> _cleanupTokens = [];
-    private readonly TimeSpan _timeout = TimeSpan.FromMinutes(5);
+    public const string PreviousPrefix = "pagination:prev:";
+    public const string NextPrefix = "pagination:next:";
+    public const string PagePrefix = "pagination:page:";
+    public const string ViewPrefix = "pagination:view:";
+
+    /// <summary>The page a card opens on and returns to after a switch: the first, unless the card starts on its last.</summary>
+    public const int StartPage = 0;
+
+    private readonly ConcurrentDictionary<Guid, PaginationState> _paginationStates = [];
+    private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _cleanupTokens = [];
+    private readonly TimeSpan _timeout = TimeSpan.FromMinutes(10);
 
     public void RegisterPagination(Guid paginationId, PaginationState state)
     {
-        if (_paginationStates.ContainsKey(paginationId))
+        if (!_paginationStates.TryAdd(paginationId, state))
         {
             throw new ArgumentException($"Pagination {paginationId} is already registered.");
         }
 
-        _paginationStates[paginationId] = state;
-        _registrationTimes[paginationId] = DateTime.UtcNow;
-
         var cts = new CancellationTokenSource();
         _cleanupTokens[paginationId] = cts;
+
         _ = Task.Delay(_timeout, cts.Token).ContinueWith(t =>
         {
             if (!t.IsCanceled)
@@ -32,75 +40,61 @@ public class PaginationComponentHandler
 
     public void UnregisterPagination(Guid paginationId)
     {
-        _paginationStates.Remove(paginationId);
-        _registrationTimes.Remove(paginationId);
+        _paginationStates.TryRemove(paginationId, out _);
 
-        if (_cleanupTokens.TryGetValue(paginationId, out var cts))
+        if (_cleanupTokens.TryRemove(paginationId, out var cts))
         {
             cts.Cancel();
             cts.Dispose();
-            _cleanupTokens.Remove(paginationId);
         }
     }
 
-    public async Task HandlePreviousPage(Guid paginationId, SocketMessageComponent component)
-    {
-        if (!await ValidatePagination(paginationId, component))
+    public Task HandlePreviousPage(Guid paginationId, SocketMessageComponent component) =>
+        HandleAsync(paginationId, component, state => (state.Pagination.GetPreviousPage(), state.Selections));
+
+    public Task HandleNextPage(Guid paginationId, SocketMessageComponent component) =>
+        HandleAsync(paginationId, component, state => (state.Pagination.GetNextPage(), state.Selections));
+
+    /// <summary>Switching starts over at the start page.</summary>
+    public Task HandleSwitch(Guid paginationId, SocketMessageComponent component, string switcherKey, string value) =>
+        HandleAsync(paginationId, component, state =>
         {
+            var selections = new Dictionary<string, string?>(state.Selections) { [switcherKey] = value };
+            return (StartPage, selections);
+        });
+
+    private async Task HandleAsync(Guid paginationId, SocketMessageComponent component, Func<PaginationState, (int Page, IReadOnlyDictionary<string, string?> Selections)> target)
+    {
+        if (!_paginationStates.TryGetValue(paginationId, out var state))
+        {
+            await component.RespondAsync("These controls have expired. Run the command again to browse.", ephemeral: true);
             return;
         }
 
-        var state = _paginationStates[paginationId];
-        var newPagination = new Pagination(paginationId, state.Pagination.GetPreviousPage(), state.Pagination.PageSize, state.Pagination.ItemCount);
-
-        await state.UpdateCallback(component, newPagination);
-
-        _paginationStates[paginationId] = state with { Pagination = newPagination };
-    }
-
-    public async Task HandleNextPage(Guid paginationId, SocketMessageComponent component)
-    {
-        if (!await ValidatePagination(paginationId, component))
+        if (state.Filter != null)
         {
-            return;
-        }
+            var result = await state.Filter(component);
 
-        var state = _paginationStates[paginationId];
-        var newPagination = new Pagination(paginationId, state.Pagination.GetNextPage(), state.Pagination.PageSize, state.Pagination.ItemCount);
-
-        await state.UpdateCallback(component, newPagination);
-
-        _paginationStates[paginationId] = state with { Pagination = newPagination };
-    }
-
-    private async Task<bool> ValidatePagination(Guid paginationId, SocketMessageComponent component)
-    {
-        if (!_paginationStates.TryGetValue(paginationId, out PaginationState? paginationState))
-        {
-            await component.RespondAsync("This pagination has expired.", ephemeral: true);
-            return false;
-        }
-
-        if (_registrationTimes.TryGetValue(paginationId, out var registrationTime))
-        {
-            if (DateTime.UtcNow - registrationTime > _timeout)
-            {
-                UnregisterPagination(paginationId);
-                await component.RespondAsync("This pagination has expired.", ephemeral: true);
-                return false;
-            }
-        }
-
-        if (paginationState.Filter != null)
-        {
-            var result = await paginationState.Filter(component);
             if (!result.Success)
             {
-                await component.RespondAsync(result.CustomErrorMessage ?? "You cannot use this pagination.", ephemeral: true);
-                return false;
+                await component.RespondAsync(result.CustomErrorMessage ?? "You cannot use these controls.", ephemeral: true);
+                return;
             }
         }
 
-        return true;
+        await component.DeferAsync();
+
+        var (page, selections) = target(state);
+
+        try
+        {
+            var (pagination, newSelections) = await state.RenderCallback(component, page, selections);
+            _paginationStates.TryUpdate(paginationId, state with { Pagination = pagination, Selections = newSelections }, state);
+        }
+        catch (Exception ex)
+        {
+            logger.Log(LogSeverity.Error, "Saphira", $"Failed to render page {page} of pagination {paginationId}", ex);
+            await component.FollowupAsync("That page could not be loaded. Please try again in a moment.", ephemeral: true);
+        }
     }
 }

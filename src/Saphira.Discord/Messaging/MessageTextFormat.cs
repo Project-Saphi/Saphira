@@ -1,4 +1,4 @@
-﻿namespace Saphira.Discord.Messaging;
+namespace Saphira.Discord.Messaging;
 
 public class MessageTextFormat
 {
@@ -61,9 +61,20 @@ public class MessageTextFormat
         return $"## {text}";
     }
 
+    /// <summary>A masked link; just the text when there is no URL.</summary>
+    public static string Link(string text, string? url)
+    {
+        return string.IsNullOrWhiteSpace(url) ? text : $"[{text}]({url})";
+    }
+
     public static string Heading3(string text)
     {
         return $"### {text}";
+    }
+
+    public static string Subtext(string text)
+    {
+        return $"-# {text}";
     }
 
     public static string MaskedLink(string text, string url)
@@ -89,6 +100,16 @@ public class MessageTextFormat
     public static string Timestamp(long unixTimestamp, string format = "f")
     {
         return $"<t:{unixTimestamp}:{format}>";
+    }
+
+    public static string RelativeTime(DateTimeOffset dateTime)
+    {
+        return Timestamp(dateTime.ToUnixTimeSeconds(), "R");
+    }
+
+    public static string ShortDate(DateTimeOffset dateTime)
+    {
+        return Timestamp(dateTime.ToUnixTimeSeconds(), "d");
     }
 
     public static string BulletList(params string[] items)

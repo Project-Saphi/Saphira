@@ -2,169 +2,161 @@ using Discord;
 using Discord.Interactions;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
+using Saphira.Discord.Interaction.Formatting;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
-using Saphira.Discord.Messaging.EmoteMapper;
 using Saphira.Discord.Pagination;
 using Saphira.Discord.Pagination.Builder;
 using Saphira.Discord.Pagination.Component;
 using Saphira.Saphi.Api;
 using Saphira.Saphi.Core.Entity.Leaderboard;
-using Saphira.Saphi.Core;
+using Saphira.Saphi.Core.Entity.Reference;
 using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
-using System.Text;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireCooldownExpired(15)]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class PBsCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
+public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
-    private readonly int EntriesPerPage = 15;
+    // five rows of two, as the avatar leaves room for two columns
+    private const int EntriesPerPage = 10;
+    private const string AllCategories = "all";
+    private const string ModeSwitcher = "mode";
+    private const string CollectionSwitcher = "collection";
 
     public override SlashCommandMetadata GetMetadata()
     {
         return new SlashCommandMetadata(
             "/pbs TheKoji",
-            $"{EntriesPerPage} entries are shown per page"
+            $"Shows your own PBs when no player is given. Switch game mode, collection and category below the PBs. {EntriesPerPage} submissions per page"
         );
     }
 
-    [SlashCommand("pbs", "Get personal best times of a player")]
+    [SlashCommand("pbs", "Get the personal best times of a player")]
     public async Task HandleCommand(
-        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int player
+        [Summary(description: "The player (default: you)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int? player = null,
+        [Summary(description: "Game mode (default: Time Trial)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<GameModeValueProvider>))] int? mode = null,
+        [Summary(description: "Track collection (default: Saphi Tracks)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<CollectionValueProvider>))] int? collection = null
         )
     {
         await DeferAsync();
 
-        var userProfileResult = await client.GetUserProfileAsync(player);
+        var playerData = await ResolvePlayerAsync(player);
 
-        if (!userProfileResult.Success || userProfileResult.Response == null || userProfileResult.Response.Data.Count == 0)
+        if (playerData == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"Failed to retrieve player profile: {userProfileResult.ErrorMessage ?? "Unknown error"}");
-            await FollowupAsync(embed: errorAlert.Build());
             return;
         }
 
-        var userProfile = userProfileResult.Response.Data.First();
-        var playerName = userProfile.Name;
+        var avatarUrl = await Avatar.GetUrlAsync(playerData.Id);
 
-        var initialResult = await client.GetPlayerPBsAsync(player, page: 1, perPage: EntriesPerPage);
+        var initialMode = await Catalog.GetGameModeAsync(mode);
+        var initialCollection = await Catalog.GetCollectionAsync(collection);
+        var modes = await Catalog.GetRankedGameModesAsync();
+        var collections = await Catalog.GetCollectionsAsync();
+        var categoriesByMode = new Dictionary<int, List<Category>>();
 
-        if (!initialResult.Success || initialResult.Response == null)
+        foreach (var m in modes)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"Failed to retrieve personal best times: {initialResult.ErrorMessage ?? "Unknown error"}");
-            await FollowupAsync(embed: errorAlert.Build());
-            return;
+            categoriesByMode[m.Id] = await Catalog.GetCategoriesForModeAsync(m);
         }
 
-        if (initialResult.Response.Data.Count == 0)
+        string? fetchError = null;
+
+        GameMode SelectedMode(IReadOnlyDictionary<string, string?> selections) =>
+            modes.FirstOrDefault(m => m.Id.ToString() == selections.GetValueOrDefault(ModeSwitcher)) ?? initialMode;
+
+        TrackCollection? SelectedCollection(IReadOnlyDictionary<string, string?> selections) =>
+            collections.FirstOrDefault(c => c.Id.ToString() == selections.GetValueOrDefault(CollectionSwitcher)) ?? initialCollection;
+
+        // "All categories" plus the categories the selected mode is timed in; nothing to pick when it has only one
+        List<CardViewOption> CategoryOptions(IReadOnlyDictionary<string, string?> selections)
         {
-            var warningAlert = new WarningAlertEmbedBuilder("This player doesn't have any PBs set yet.");
-            await FollowupAsync(embed: warningAlert.Build());
-            return;
+            var categories = categoriesByMode.GetValueOrDefault(SelectedMode(selections).Id, []);
+
+            return categories.Count > 1
+                ? [new CardViewOption(AllCategories, "All categories", Emote: SaphiIcons.AllCategories), .. categories.Select(c => new CardViewOption(c.Id.ToString(), c.Name, Emote: SaphiIcons.Category(c.Id)))]
+                : [];
         }
 
-        var totalItems = initialResult.Response.Meta.Total;
-
-        var paginationBuilder = new CallbackPaginationBuilder<PlayerPB>(paginationComponentHandler)
+        var card = await new PaginatedCardBuilder<PlayerPB>(paginationComponentHandler)
             .WithPageSize(EntriesPerPage)
-            .WithTotalItems(totalItems)
-            .WithFetchCallback(async (page, perPage) =>
+            .WithSwitcher(ModeSwitcher, "Game mode", _ => [.. modes.Select(m => new CardViewOption(m.Id.ToString(), m.Name, Emote: SaphiIcons.GameMode(m)))], initialMode.Id.ToString())
+            .WithSwitcher(CollectionSwitcher, "Collection", _ => [.. collections.Select(c => new CardViewOption(c.Id.ToString(), c.DisplayName, Emote: SaphiIcons.Collection(c)))], initialCollection?.Id.ToString())
+            .WithSwitcher(CardSwitcher.ViewKey, "Category", CategoryOptions, AllCategories)
+            .WithFetch(async request =>
             {
-                var result = await client.GetPlayerPBsAsync(player, page: page, perPage: perPage);
-                return result.Response?.Data ?? [];
+                var categoryId = int.TryParse(request.View, out var id) ? id : (int?)null;
+                var result = await Client.GetPlayerPBsAsync(playerData.Id, SelectedCollection(request.Selections)?.Id, SelectedMode(request.Selections).Id, categoryId, page: request.Page, perPage: request.PageSize);
+                fetchError = result.Success ? null : result.ErrorMessage;
+
+                return new PageResult<PlayerPB>(result.Response?.Data ?? [], result.Response?.Meta.Total ?? 0);
             })
-            .WithRenderPageCallback((pagePBs, pageNumber, totalPages) => GetEmbedForPage(playerName, pagePBs, pageNumber, totalPages))
-            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
+            .WithEmbedRenderer(page =>
+            {
+                var gameMode = SelectedMode(page.Selections);
+                var collectionName = SelectedCollection(page.Selections)?.DisplayName ?? TrackCollection.ToDisplayName("Saphi");
+                var showCategory = page.View is null or AllCategories && categoriesByMode.GetValueOrDefault(gameMode.Id, []).Count > 1;
 
-        var (embed, components) = await paginationBuilder.BuildAsync();
+                // a small card per PB, two side by side next to the avatar
+                var embed = new EmbedBuilder()
+                    .WithColor(CardColor.Primary)
+                    .WithTitle($"{playerData.Name}'s personal bests")
+                    .WithUrl(Client.ToAbsoluteUrl($"/user/profile/{playerData.Id}"))
+                    .WithThumbnailUrl(avatarUrl)
+                    .WithDescription(SaphiFormat.Dotted(gameMode.Name, collectionName, $"{page.TotalItems:N0} PBs"));
 
-        await FollowupAsync(embed: embed, components: components);
-    }
+                if (page.Items.Count == 0)
+                {
+                    return embed.WithDescription(fetchError != null
+                        ? $"The personal best times couldn't be loaded: {fetchError}"
+                        : $"{SaphiFormat.Escape(playerData.Name)} has no {gameMode.Name} submissions on {collectionName} yet.");
+                }
 
-    private EmbedBuilder GetEmbedForPage(string playerName, List<PlayerPB> pagePBs, int pageNumber, int totalPages)
-    {
-        if (pagePBs.Count == 0)
+                foreach (var pb in page.Items)
+                {
+                    var name = showCategory ? $"{pb.TrackName} · {pb.CategoryName}" : pb.TrackName;
+                    embed.AddField(name, DescribePB(pb, gameMode), inline: true);
+                }
+
+                return embed;
+            })
+            .WithOwner(Context.User.Id)
+            .BuildAsync();
+
+        if (fetchError != null)
         {
-            return new EmbedBuilder().WithDescription("No entries found.");
+            paginationComponentHandler.UnregisterPagination(card.Id);
+            await FollowupApiErrorAsync("personal best times", fetchError);
+            return;
         }
 
-        var pbData = GetPBData(pagePBs);
-
-        var embed = new EmbedBuilder()
-            .WithAuthor($"[Page {pageNumber}/{totalPages}] {playerName}'s personal best times");
-
-        AddEmbedField(embed, ":motorway:", "Track", pbData["tracks"]);
-        AddEmbedField(embed, ":stadium:", "Category", pbData["categories"]);
-        AddEmbedField(embed, ":stopwatch:", "Time", pbData["times"]);
-
-        return embed;
+        await FollowupEmbedAsync(card.Embed!, card.Components);
     }
 
-    private void AddEmbedField(EmbedBuilder embed, string emote, string title, List<string> content)
+    /// <summary>The time and how it ranks first, then how it was driven and when.</summary>
+    private static string DescribePB(PlayerPB pb, GameMode gameMode)
     {
-        embed.AddField(new EmbedFieldBuilder()
-            .WithName($"{emote} {MessageTextFormat.Bold(title)}")
-            .WithValue(string.Join("\n", content))
-            .WithIsInline(true));
-    }
-
-    private Dictionary<string, List<string>> GetPBData(List<PlayerPB> playerPBs)
-    {
-        var dict = new Dictionary<string, List<string>>()
+        var lines = new List<string>
         {
-            { "tracks", [] },
-            { "categories", [] },
-            { "times", [] }
+            SaphiFormat.Join(
+                MessageTextFormat.Bold(SaphiFormat.Score(pb, gameMode)),
+                SaphiFormat.Standard(pb.StandardId, pb.StandardName)),
+            SaphiFormat.Dotted(
+                pb.Rank is > 0 ? SaphiFormat.Rank(pb.Rank) : null,
+                SaphiFormat.Join(SaphiFormat.Character(pb.CharacterName), SaphiFormat.Engine(pb.EngineName)))
         };
 
-        foreach (var playerPB in playerPBs)
+        if (SaphiFormat.Relative(pb.SubmittedAt) is { Length: > 0 } submitted)
         {
-            dict["tracks"].Add(BuildTrackString(playerPB));
-            dict["categories"].Add(BuildCategoryString(playerPB));
-            dict["times"].Add(BuildTimeString(playerPB));
+            lines.Add(MessageTextFormat.Subtext($"submitted {submitted}"));
         }
 
-        return dict;
-    }
-
-    private string BuildTrackString(PlayerPB playerPB)
-    {
-        return new StringBuilder()
-            .Append(RankFormatter.ToMedalFormat(playerPB.Rank))
-            .Append(' ')
-            .Append(MessageTextFormat.Bold(playerPB.TrackName))
-            .ToString();
-    }
-
-    private string BuildCategoryString(PlayerPB playerPB)
-    {
-        var standardEmote = playerPB.StandardId.HasValue
-            ? TierEmoteMapper.MapTierToEmote(playerPB.StandardId.Value.ToString())
-            : null;
-
-        var categoryString = new StringBuilder();
-
-        if (standardEmote != null)
-        {
-            categoryString
-                .Append(standardEmote)
-                .Append(' ');
-        }
-
-        return categoryString
-            .Append(MessageTextFormat.Bold(playerPB.CategoryName))
-            .ToString();
-    }
-
-    private string BuildTimeString(PlayerPB playerPB)
-    {
-        return new StringBuilder()
-            .Append(CharacterEmoteMapper.MapCharacterToEmote(playerPB.CharacterName))
-            .Append(' ')
-            .Append(playerPB.TimeFormatted)
-            .ToString();
+        return string.Join("\n", lines);
     }
 }

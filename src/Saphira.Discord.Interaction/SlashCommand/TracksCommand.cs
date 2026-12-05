@@ -1,103 +1,111 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
+using Saphira.Discord.Interaction.Formatting;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
-using Saphira.Discord.Pagination;
 using Saphira.Discord.Pagination.Builder;
 using Saphira.Discord.Pagination.Component;
 using Saphira.Saphi.Api;
-using Saphira.Saphi.Core.Entity;
+using Saphira.Saphi.Core.Entity.Track;
+using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
+using System.Globalization;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireCooldownExpired(30)]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class TracksCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
+public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
-    private readonly int EntriesPerPage = 20;
+    private const int EntriesPerPage = 12;
 
     public override SlashCommandMetadata GetMetadata()
     {
         return new SlashCommandMetadata(
-            "/tracks", 
-            $"{EntriesPerPage} entries are shown per page"
+            "/tracks collection:Community",
+            $"{EntriesPerPage} tracks per page. Use /track for the details of one track"
         );
     }
 
-    [SlashCommand("tracks", "Get the list of supported custom tracks")]
-    public async Task HandleCommand()
+    [SlashCommand("tracks", "List the tracks of a collection")]
+    public async Task HandleCommand(
+        [Summary(description: "Track collection (default: Saphi Tracks)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<CollectionValueProvider>))] int? collection = null,
+        [Summary(description: "Only tracks of this kind, e.g. battle arenas")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<TrackTypeValueProvider>))] int? type = null
+        )
     {
         await DeferAsync();
 
-        var customTracksResult = await client.GetCustomTracksAsync();
+        var collectionData = await Catalog.GetCollectionAsync(collection);
 
-        if (!customTracksResult.Success || customTracksResult.Response == null)
+        if (collectionData == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"Failed to retrieve custom track list: {customTracksResult.ErrorMessage ?? "Unknown error"}");
-            await FollowupAsync(embed: errorAlert.Build());
+            await FollowupErrorAsync($"There is no track collection with ID {collection}.");
             return;
         }
 
-        if (customTracksResult.Response.Data.Count == 0)
+        var result = await Client.GetTracksAsync();
+
+        if (!result.Success || result.Response == null)
         {
-            var warningAlert = new WarningAlertEmbedBuilder("There are no custom tracks supported yet.");
-            await FollowupAsync(embed:  warningAlert.Build());
+            await FollowupApiErrorAsync("the track list", result.ErrorMessage);
             return;
         }
 
-        var customTracks = customTracksResult.Response.Data;
+        var tracks = result.Response.Data
+            .Where(t => t.IsActive && t.CollectionId == collectionData.Id && (!type.HasValue || t.TypeId == type.Value))
+            .OrderBy(t => t.Id)
+            .ToList();
 
-        var paginationBuilder = new ListPaginationBuilder<CustomTrack>(paginationComponentHandler)
-            .WithItems(customTracks)
+        if (tracks.Count == 0)
+        {
+            await FollowupWarningAsync($"There are no {Bold(collectionData.DisplayName)} of this kind yet.");
+            return;
+        }
+
+        var trackTypes = (await Catalog.GetTrackTypesAsync()).ToDictionary(t => t.Id, t => t.Name);
+        var typeName = type.HasValue ? trackTypes.GetValueOrDefault(type.Value) : null;
+
+        var card = await new PaginatedCardBuilder<Track>(paginationComponentHandler)
             .WithPageSize(EntriesPerPage)
-            .WithRenderPageCallback((pageTracks, pageNumber) => GetEmbedForPage(pageTracks, pageNumber))
-            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
+            .WithItems(tracks)
+            .WithEmbedRenderer(page =>
+            {
+                var embed = new EmbedBuilder()
+                    .WithColor(CardColor.Primary)
+                    .WithTitle($"{SaphiIcons.Collection(collectionData)} {collectionData.DisplayName}")
+                    .WithDescription(SaphiFormat.Dotted(typeName, $"{page.TotalItems} tracks"))
+                    .WithFooter("Use /track for the details of a track");
 
-        var (embed, components) = paginationBuilder.Build();
+                foreach (var track in page.Items)
+                {
+                    embed.AddField(track.Name, DescribeTrack(track, type.HasValue ? null : trackTypes.GetValueOrDefault(track.TypeId)), inline: true);
+                }
 
-        await FollowupAsync(embed: embed, components: components);
+                return embed;
+            })
+            .WithOwner(Context.User.Id)
+            .BuildAsync();
+
+        await FollowupEmbedAsync(card.Embed!, card.Components);
     }
 
-    private EmbedBuilder GetEmbedForPage(List<CustomTrack> pageTracks, int pageNumber)
+    private static string DescribeTrack(Track track, string? typeName)
     {
-        var customTracksData = GetCustomTracksData(pageTracks);
+        var rating = track.AverageRating.HasValue
+            ? $"⭐ {track.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture)}"
+            : "⭐ –";
 
-        var embed = new EmbedBuilder()
-            .WithAuthor($"[Page {pageNumber}] Custom Track List");
-
-        AddEmbedField(embed, ":identification_card:", "ID", customTracksData["ids"]);
-        AddEmbedField(embed, ":motorway:", "Name", customTracksData["names"]);
-        AddEmbedField(embed, ":art:", "Designer", customTracksData["creators"]);
-
-        return embed;
-    }
-
-    private Dictionary<string, List<string>> GetCustomTracksData(List<CustomTrack> customTracks)
-    {
-        var data = new Dictionary<string, List<string>>()
+        var lines = new List<string>
         {
-            { "ids", [] },
-            { "names", [] },
-            { "creators", [] }
+            track.Author != null ? $"by {MessageTextFormat.Bold(SaphiFormat.Escape(track.Author))}" : MessageTextFormat.Italic("unknown author"),
+            SaphiFormat.Dotted(rating, $"{track.SubmissionCount:N0} submissions"),
+            MessageTextFormat.Subtext(SaphiFormat.Dotted($"Track #{track.Id}", typeName))
         };
 
-        foreach (var track in customTracks)
-        {
-            data["ids"].Add($"#{track.Id}");
-            data["names"].Add($"{MessageTextFormat.Bold(track.Name)} ({track.SubmissionCount})");
-            data["creators"].Add(track.Author);
-        }
-
-        return data;
-    }
-
-    private void AddEmbedField(EmbedBuilder embed, string emote, string title, List<string> content)
-    {
-        embed.AddField(new EmbedFieldBuilder()
-            .WithName($"{emote} {MessageTextFormat.Bold(title)}")
-            .WithValue(string.Join("\n", content))
-            .WithIsInline(true));
+        return string.Join("\n", lines);
     }
 }

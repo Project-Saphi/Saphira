@@ -1,173 +1,201 @@
-using Discord;
 using Discord.Interactions;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
+using Saphira.Discord.Interaction.Formatting;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
-using Saphira.Discord.Messaging.EmoteMapper;
 using Saphira.Discord.Pagination;
 using Saphira.Discord.Pagination.Builder;
 using Saphira.Discord.Pagination.Component;
 using Saphira.Saphi.Api;
-using Saphira.Saphi.Core.Entity;
 using Saphira.Saphi.Core.Entity.Leaderboard;
-using Saphira.Saphi.Core;
+using Saphira.Saphi.Core.Entity.Reference;
+using Saphira.Saphi.Core.Entity.Track;
 using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
-using System.Text;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireCooldownExpired(15)]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class LeaderboardCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
+public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
-    private readonly int EntriesPerPage = 15;
+    // 50 rows with flags and standard emotes can pass the card's text budget, which would hide the rest of the page
+    private const int EntriesPerPage = 40;
+    private const string ModeSwitcher = "mode";
 
     public override SlashCommandMetadata GetMetadata()
     {
         return new SlashCommandMetadata(
-            "/leaderboard Frozen Depths Course",
-            $"{EntriesPerPage} entries are shown per page"
+            "/leaderboard Drive Thru Danger",
+            $"{EntriesPerPage} submissions per page. Switch game mode and category with the buttons"
         );
     }
 
-    [SlashCommand("leaderboard", "Get the leaderboard for a single track and category")]
+    [SlashCommand("leaderboard", "Show the leaderboard of a track")]
     public async Task HandleCommand(
-        [Autocomplete(typeof(GenericAutocompleteHandler<CustomTrackValueProvider>))] int track,
-        [Autocomplete(typeof(GenericAutocompleteHandler<CategoryValueProvider>))] int category
+        [Summary(description: "The track")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<TrackValueProvider>))] int track,
+        [Summary(description: "Game mode (default: Time Trial, or Crystal Challenge on battle arenas)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<GameModeValueProvider>))] int? mode = null,
+        [Summary(description: "Category to open (default: the mode's first)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<CategoryValueProvider>))] int? category = null
         )
     {
         await DeferAsync();
 
-        var customTrackResult = await client.GetCustomTrackAsync(track);
+        var trackData = await GetTrackAsync(track);
 
-        if (!customTrackResult.Success || customTrackResult.Response == null || customTrackResult.Response.Data.Count == 0)
+        if (trackData == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"There is no custom track with id {track}.");
-            await FollowupAsync(embed: errorAlert.Build());
             return;
         }
 
-        var customTrack = customTrackResult.Response.Data.First();
+        var gameMode = await Catalog.GetGameModeForTrackAsync(trackData, mode);
 
-        // Fetch initial page to check if there's any data and get total count
-        var initialResult = await client.GetTrackLeaderboardAsync(track, category, page: 1, perPage: EntriesPerPage);
-
-        if (!initialResult.Success || initialResult.Response == null)
+        if (!gameMode.IsPlayableOn(trackData.TypeId))
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"Failed to retrieve leaderboard: {initialResult.ErrorMessage ?? "Unknown error"}");
-            await FollowupAsync(embed: errorAlert.Build());
+            await FollowupWarningAsync($"{Bold(trackData.Name)} can't be played in {Bold(gameMode.Name)}, so it has no leaderboard there.");
             return;
         }
 
-        if (initialResult.Response.Data.Count == 0)
+        // every ranked mode the track can be played in, each with the categories it is timed in
+        var modes = (await Catalog.GetRankedGameModesAsync()).Where(m => m.IsPlayableOn(trackData.TypeId)).ToList();
+        var categoriesByMode = new Dictionary<int, List<Category>>();
+
+        foreach (var playableMode in modes)
         {
-            var warningAlert = new WarningAlertEmbedBuilder($"Nobody has set a time on {customTrack.Name} yet.");
-            await FollowupAsync(embed: warningAlert.Build());
+            categoriesByMode[playableMode.Id] = await Catalog.GetCategoriesForModeAsync(playableMode);
+        }
+
+        var categories = categoriesByMode.GetValueOrDefault(gameMode.Id) ?? await Catalog.GetCategoriesForModeAsync(gameMode);
+
+        if (category.HasValue && categories.All(c => c.Id != category.Value))
+        {
+            await FollowupWarningAsync($"{Bold(gameMode.Name)} times are only recorded as {string.Join(" or ", categories.Select(c => Bold(c.Name)))}.");
             return;
         }
 
-        var totalItems = initialResult.Response.Meta.Total;
+        var collection = await Catalog.GetCollectionAsync(trackData.CollectionId);
+        var collectionName = collection?.DisplayName ?? TrackCollection.ToDisplayName(trackData.Collection);
+        var listings = new Dictionary<int, LeaderboardTrack?>();
+        var trackUrl = Client.ToAbsoluteUrl($"/tracks/{trackData.Id}");
+        var typeName = (await Catalog.GetTrackTypesAsync()).FirstOrDefault(t => t.Id == trackData.TypeId)?.Name;
+        var byline = SaphiFormat.Dotted(
+            trackData.Author != null ? $"by {MessageTextFormat.Bold(SaphiFormat.Escape(trackData.Author))}" : null,
+            typeName);
+        string? fetchError = null;
 
-        var paginationBuilder = new CallbackPaginationBuilder<TrackLeaderboardEntry>(paginationComponentHandler)
+        GameMode SelectedMode(IReadOnlyDictionary<string, string?> selections) =>
+            modes.FirstOrDefault(m => m.Id.ToString() == selections.GetValueOrDefault(ModeSwitcher)) ?? gameMode;
+
+        var card = await new PaginatedCardBuilder<TrackLeaderboardEntry>(paginationComponentHandler)
             .WithPageSize(EntriesPerPage)
-            .WithTotalItems(totalItems)
-            .WithFetchCallback(async (page, perPage) =>
+            .WithSwitcher(ModeSwitcher, "Game mode", _ => [.. modes.Select(m => new CardViewOption(m.Id.ToString(), m.Name, Emote: SaphiIcons.GameMode(m)))], gameMode.Id.ToString())
+            .WithSwitcher(CardSwitcher.ViewKey, "Category", selections =>
+                [.. categoriesByMode.GetValueOrDefault(SelectedMode(selections).Id, []).Select(c => new CardViewOption(c.Id.ToString(), c.Name, Emote: SaphiIcons.Category(c.Id)))],
+                (category ?? categories.FirstOrDefault()?.Id)?.ToString())
+            .WithFetch(async request =>
             {
-                var result = await client.GetTrackLeaderboardAsync(track, category, page: page, perPage: perPage);
-                return result.Response?.Data ?? [];
+                var selectedMode = SelectedMode(request.Selections);
+                var categoryId = int.TryParse(request.View, out var id) ? id : (int?)null;
+                var result = await Client.GetTrackLeaderboardAsync(trackData.Id, selectedMode.Id, categoryId, request.Page, request.PageSize);
+                fetchError = result.Success ? null : result.ErrorMessage;
+
+                // thumbnail and player count come from the board listing of the selected mode
+                if (!listings.ContainsKey(selectedMode.Id))
+                {
+                    listings[selectedMode.Id] = await Catalog.GetLeaderboardTrackAsync(trackData, selectedMode);
+                }
+
+                return new PageResult<TrackLeaderboardEntry>(result.Response?.Data ?? [], result.Response?.Meta.Total ?? 0);
             })
-            .WithRenderPageCallback((pageEntries, pageNumber, totalPages) => GetEmbedForPage(customTrack, pageEntries, pageNumber, totalPages))
-            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
+            .WithRenderer(page =>
+            {
+                var selectedMode = SelectedMode(page.Selections);
+                var modeCategories = categoriesByMode.GetValueOrDefault(selectedMode.Id, []);
+                var categoryName = modeCategories.FirstOrDefault(c => c.Id.ToString() == page.View)?.Name;
+                var thumbnailUrl = Client.ToAbsoluteUrl(listings.GetValueOrDefault(selectedMode.Id)?.ThumbnailUrl);
 
-        var (embed, components) = await paginationBuilder.BuildAsync();
+                var categoryId = int.TryParse(page.View, out var id) ? id : (int?)null;
 
-        await FollowupAsync(embed: embed, components: components);
-    }
+                // the track's name links to its page; what is being browsed is one fact per line beside the thumbnail
+                var details = new List<string>
+                {
+                    byline,
+                    Stat("Game Mode", SaphiFormat.Join(SaphiIcons.GameMode(selectedMode)?.ToString(), selectedMode.Name))
+                };
 
-    private EmbedBuilder GetEmbedForPage(CustomTrack customTrack, List<TrackLeaderboardEntry> leaderboardEntries, int currentPage, int totalPages)
-    {
-        if (leaderboardEntries.Count == 0)
+                if (modeCategories.Count > 1 && categoryName != null)
+                {
+                    details.Add(Stat("Category", SaphiFormat.Join(categoryId.HasValue ? SaphiIcons.Category(categoryId.Value)?.ToString() : null, categoryName)));
+                }
+
+                details.Add(Stat("Collection", SaphiFormat.Join(SaphiIcons.Collection(collection).ToString(), collectionName)));
+                details.Add(Stat("Players", $"{page.TotalItems:N0}"));
+
+                var container = Card.Create()
+                    .WithHeaderLines(MessageTextFormat.Link(trackData.Name, trackUrl), details, thumbnailUrl)
+                    .WithDivider();
+
+                if (page.Items.Count == 0)
+                {
+                    return container.WithText(fetchError != null
+                        ? $"The leaderboard couldn't be loaded: {fetchError}"
+                        : $"There are no {categoryName ?? selectedMode.Name} submissions on this track yet.");
+                }
+
+                var budget = Card.DefaultListBudget;
+
+                // a divider wherever the standard changes; the board is ordered by time, so each tier is one block
+                foreach (var tier in SplitByStandard(page.Items))
+                {
+                    if (budget < Card.DefaultListBudget)
+                    {
+                        container.WithDivider();
+                    }
+
+                    // [rank] [flag] [player] — [time] [standard]
+                    var lines = tier.Select(entry =>
+                        $"{SaphiFormat.Join(SaphiFormat.Rank(entry.Rank), SaphiFormat.Player(entry.Name, entry.CountryName))} — " +
+                        SaphiFormat.Join(SaphiFormat.Score(entry, selectedMode), SaphiFormat.Standard(entry.StandardId, entry.StandardName))).ToList();
+
+                    container.WithLines(lines, budget);
+                    budget -= lines.Sum(l => l.Length + 1);
+                }
+
+                return container;
+            })
+            .WithOwner(Context.User.Id)
+            .BuildAsync();
+
+        if (fetchError != null)
         {
-            return new EmbedBuilder().WithDescription("No entries found.");
+            paginationComponentHandler.UnregisterPagination(card.Id);
+            await FollowupApiErrorAsync("the leaderboard", fetchError);
+            return;
         }
 
-        var firstEntry = leaderboardEntries.First();
-        var leaderboardData = GetLeaderboardData(leaderboardEntries);
-
-        var embed = new EmbedBuilder()
-            .WithAuthor($"[Page {currentPage}/{totalPages}] Leaderboard for {customTrack.Name} ({firstEntry.CategoryName})");
-
-        AddEmbedField(embed, ":trophy:", "Placement", leaderboardData["placements"]);
-        AddEmbedField(embed, ":bust_in_silhouette:", "Player", leaderboardData["players"]);
-        AddEmbedField(embed, ":stopwatch:", "Time", leaderboardData["times"]);
-
-        return embed;
+        await FollowupCardAsync(card.Components);
     }
 
-    private void AddEmbedField(EmbedBuilder embed, string emote, string title, List<string> content)
-    {
-        embed.AddField(new EmbedFieldBuilder()
-            .WithName($"{emote} {MessageTextFormat.Bold(title)}")
-            .WithValue(string.Join("\n", content))
-            .WithIsInline(true));
-    }
+    private static string Stat(string label, string value) => $"{MessageTextFormat.Bold(label)}: {value}";
 
-    private Dictionary<string, List<string>> GetLeaderboardData(List<TrackLeaderboardEntry> entries)
+    /// <summary>Splits the entries into runs of consecutive entries that reach the same standard, keeping the board order.</summary>
+    private static List<List<TrackLeaderboardEntry>> SplitByStandard(IReadOnlyList<TrackLeaderboardEntry> entries)
     {
-        var dict = new Dictionary<string, List<string>>()
-        {
-            { "placements", [] },
-            { "players", [] },
-            { "times", [] }
-        };
+        var tiers = new List<List<TrackLeaderboardEntry>>();
 
         foreach (var entry in entries)
         {
-            dict["placements"].Add(BuildPlacementString(entry));
-            dict["players"].Add(BuildPlayerString(entry));
-            dict["times"].Add(BuildTimeString(entry));
+            if (tiers.Count == 0 || tiers[^1][0].StandardId != entry.StandardId)
+            {
+                tiers.Add([]);
+            }
+
+            tiers[^1].Add(entry);
         }
 
-        return dict;
-    }
-
-    private string BuildPlacementString(TrackLeaderboardEntry entry)
-    {
-        var standardEmote = entry.StandardId.HasValue
-            ? TierEmoteMapper.MapTierToEmote(entry.StandardId.Value.ToString())
-            : null;
-
-        var placementString = new StringBuilder();
-
-        if (standardEmote != null)
-        {
-            placementString
-                .Append(standardEmote)
-                .Append(' ');
-        }
-
-        return placementString
-            .Append(RankFormatter.ToMedalFormat(entry.Rank))
-            .ToString();
-    }
-
-    private string BuildPlayerString(TrackLeaderboardEntry entry)
-    {
-        return new StringBuilder()
-            .Append(CountryEmoteMapper.MapCountryToEmote(entry.CountryName))
-            .Append(' ')
-            .Append(MessageTextFormat.Bold(entry.Name))
-            .ToString();
-    }
-
-    private string BuildTimeString(TrackLeaderboardEntry entry)
-    {
-        return new StringBuilder()
-            .Append(CharacterEmoteMapper.MapCharacterToEmote(entry.CharacterName))
-            .Append(' ')
-            .Append(entry.TimeFormatted)
-            .ToString();
+        return tiers;
     }
 }

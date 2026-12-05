@@ -7,18 +7,18 @@ using Saphira.Saphi.Api;
 namespace Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 [AutoRegister]
-public class CustomTrackValueProvider(ISaphiApiClient client, IMessageLogger logger) : IValueProvider
+public class CountryValueProvider(ISaphiApiClient client, IMessageLogger logger) : IValueProvider
 {
     public async Task<List<Value>> GetValuesAsync()
     {
-        var result = await client.GetCustomTracksAsync();
+        var result = await client.GetCountriesAsync();
 
         if (!result.Success || result.Response == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"Failed to fetch custom tracks: {result.ErrorMessage ?? "Unknown error"}");
+            logger.Log(LogSeverity.Error, "Saphira", $"Failed to fetch countries: {result.ErrorMessage ?? "Unknown error"}");
             return [];
         }
 
-        return [.. result.Response.Data.Select(ct => new Value(ct.Id, ct.Name))];
+        return [.. result.Response.Data.OrderBy(c => c.Name).Select(c => new Value(c.Id, c.Name))];
     }
 }

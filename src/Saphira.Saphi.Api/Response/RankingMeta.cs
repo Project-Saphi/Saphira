@@ -7,6 +7,7 @@ public class RankingMeta : PaginationMeta
     [JsonPropertyName("ranking_type")]
     public string? RankingType { get; set; }
 
+    /// <summary>The lowercase name of the category the ranking is sorted by (<c>course</c>, <c>lap</c>), or null for the overall ranking.</summary>
     [JsonPropertyName("category")]
     public string? Category { get; set; }
 

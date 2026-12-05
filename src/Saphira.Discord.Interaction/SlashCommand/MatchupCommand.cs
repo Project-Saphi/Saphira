@@ -1,12 +1,15 @@
-using Discord;
 using Discord.Interactions;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
+using Saphira.Discord.Interaction.Formatting;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
-using Saphira.Discord.Messaging.EmoteMapper;
+using Saphira.Discord.Pagination;
+using Saphira.Discord.Pagination.Builder;
+using Saphira.Discord.Pagination.Component;
 using Saphira.Saphi.Api;
 using Saphira.Saphi.Core.Entity;
+using Saphira.Saphi.Core.Entity.Reference;
 using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
@@ -14,124 +17,182 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 [RequireCooldownExpired(15)]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class MatchupCommand(ISaphiApiClient client) : BaseCommand
+public class MatchupCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
+    private const int EntriesPerPage = 30;
+    private const string AllCategories = "all";
+
     public override SlashCommandMetadata GetMetadata()
     {
         return new SlashCommandMetadata(
-            "/matchup Niikasd Garma Course",
-            "Players must have at least 1 track in common that they've played"
+            "/matchup Niikasd",
+            "Compares you against the opponent unless another player is given. Only tracks both have played count"
         );
     }
 
-    [SlashCommand("matchup", "Show the matchup between 2 players for a category")]
+    [SlashCommand("matchup", "Compare two players head to head on every track they have both played")]
     public async Task HandleCommand(
-        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int player1,
-        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int player2,
-        [Autocomplete(typeof(GenericAutocompleteHandler<CategoryValueProvider>))] int category
+        [Summary(description: "The player to compare against")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int opponent,
+        [Summary(description: "The other player (default: you)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int? player = null,
+        [Summary(description: "Game mode (default: Time Trial)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<GameModeValueProvider>))] int? mode = null,
+        [Summary(description: "Track collection (default: Saphi Tracks)")]
+        [Autocomplete(typeof(GenericAutocompleteHandler<CollectionValueProvider>))] int? collection = null
         )
     {
         await DeferAsync();
 
-        if (player1 == player2)
+        var playerData = await ResolvePlayerAsync(player);
+
+        if (playerData == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder("You cannot compare a player against himself.");
-            await FollowupAsync(embed: errorAlert.Build());
             return;
         }
 
-        var result = await client.GetMatchupAsync(player1, player2, category.ToString());
+        if (playerData.Id == opponent)
+        {
+            await FollowupWarningAsync("Pick two different players to compare.");
+            return;
+        }
+
+        var gameMode = await Catalog.GetGameModeAsync(mode);
+        var result = await Client.GetMatchupAsync(playerData.Id, opponent, collection, gameMode.Id);
 
         if (!result.Success || result.Response == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder(result.ErrorMessage ?? "An error occurred fetching the matchup.");
-            await FollowupAsync(embed: errorAlert.Build());
+            await FollowupApiErrorAsync("the matchup", result.ErrorMessage);
             return;
         }
 
-        if (result.Response.Data.Count == 0)
+        var matchup = result.Response.Data.FirstOrDefault();
+
+        if (matchup == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder("One or more players don't exist.");
-            await FollowupAsync(embed: errorAlert.Build());
+            await FollowupErrorAsync("One or both players don't exist.");
             return;
         }
-
-        var matchup = result.Response.Data.First();
 
         if (matchup.Comparisons.Count == 0)
         {
-            var warningAlert = new WarningAlertEmbedBuilder("These players have no tracks in common.");
-            await FollowupAsync(embed: warningAlert.Build());
+            await FollowupWarningAsync($"{Bold(SaphiFormat.Escape(matchup.Player1.Name))} and {Bold(SaphiFormat.Escape(matchup.Player2.Name))} have no {gameMode.Name} tracks in common.");
             return;
         }
 
-        var matchupEmbed = GetMatchupEmbed(matchup);
-        await FollowupAsync(embed: matchupEmbed.Build());
+        var categories = await Catalog.GetCategoriesForModeAsync(gameMode);
+        var collectionName = await Catalog.GetCollectionNameAsync(collection);
+
+        var views = categories.Count > 1
+            ? [new CardViewOption(AllCategories, "All categories", Emote: SaphiIcons.AllCategories), .. categories.Select(c => new CardViewOption(c.Id.ToString(), c.Name, Emote: SaphiIcons.Category(c.Id)))]
+            : new List<CardViewOption>();
+
+        var collectionData = await Catalog.GetCollectionAsync(collection);
+
+        // grouped by who won the track, closest battles first within each group
+        List<MatchupComparison> ComparisonsFor(string? view) => [.. matchup.Comparisons
+            .Where(c => !int.TryParse(view, out var categoryId) || c.CategoryId == categoryId)
+            .OrderBy(c => c.Winner == 0 ? 3 : c.Winner)
+            .ThenBy(c => Math.Abs(c.Difference))
+            .ThenBy(c => c.TrackName)];
+
+        var card = await new PaginatedCardBuilder<MatchupComparison>(paginationComponentHandler)
+            .WithPageSize(EntriesPerPage)
+            .WithViews("Category", views)
+            .WithItems(ComparisonsFor)
+            .WithRenderer(page =>
+            {
+                var comparisons = ComparisonsFor(page.View);
+                var categoryId = int.TryParse(page.View, out var id) ? id : (int?)null;
+                var categoryName = categoryId.HasValue ? categories.FirstOrDefault(c => c.Id == categoryId)?.Name : null;
+                var showCategory = categoryId == null && categories.Count > 1;
+
+                var modeLabel = SaphiFormat.Join(SaphiIcons.GameMode(gameMode)?.ToString(), MessageTextFormat.Bold(gameMode.Name));
+                var context = categories.Count > 1
+                    ? $"{modeLabel} — {SaphiFormat.Join((categoryId.HasValue ? SaphiIcons.Category(categoryId.Value) : SaphiIcons.AllCategories)?.ToString(), MessageTextFormat.Bold(categoryName ?? "All categories"))}"
+                    : modeLabel;
+
+                var facts = MessageTextFormat.Subtext(SaphiFormat.Dotted(
+                    $"⚔️ {comparisons.Count} shared {(comparisons.Count == 1 ? "time" : "times")}",
+                    $"{SaphiIcons.Collection(collectionData)} {collectionName}"));
+
+                var container = Card.Create()
+                    .WithHeaderLines($"{SaphiFormat.Escape(matchup.Player1.Name)} vs {SaphiFormat.Escape(matchup.Player2.Name)}", [context, facts])
+                    .WithDivider()
+                    .WithText(BuildScoreLine(matchup, comparisons))
+                    .WithDivider();
+
+                if (comparisons.Count == 0)
+                {
+                    return container.WithText("No shared times in this category.");
+                }
+
+                var first = true;
+
+                foreach (var group in page.Items.GroupBy(c => c.Winner))
+                {
+                    if (!first)
+                    {
+                        container.WithDivider();
+                    }
+
+                    first = false;
+
+                    var total = comparisons.Count(c => c.Winner == group.Key);
+                    var lines = group.Select(c => BuildComparisonLine(c, gameMode, showCategory)).Prepend(BuildGroupHeading(matchup, group.Key, total));
+                    container.WithLines(lines);
+                }
+
+                return container;
+            })
+            .WithOwner(Context.User.Id)
+            .BuildAsync();
+
+        await FollowupCardAsync(card.Components);
     }
 
-    private EmbedBuilder GetMatchupEmbed(MatchupResult matchup)
+    /// <summary>"🇩🇪 Garma 15 — 12 Niikasd 🇫🇮" with who leads underneath.</summary>
+    private static string BuildScoreLine(MatchupResult matchup, List<MatchupComparison> comparisons)
     {
-        var categoryName = matchup.Comparisons.First().CategoryName;
+        var player1Wins = comparisons.Count(c => c.Winner == 1);
+        var player2Wins = comparisons.Count(c => c.Winner == 2);
+        var ties = comparisons.Count - player1Wins - player2Wins;
 
-        var embed = new EmbedBuilder()
-            .WithAuthor($"Matchup between {matchup.Player1.Name} and {matchup.Player2.Name} ({categoryName})");
+        var score = $"{SaphiFormat.Player(matchup.Player1.Name, matchup.Player1.CountryName)} {MessageTextFormat.Bold(player1Wins.ToString())} — " +
+            $"{MessageTextFormat.Bold(player2Wins.ToString())} {MessageTextFormat.Bold(SaphiFormat.Escape(matchup.Player2.Name))} {SaphiFormat.Country(matchup.Player2.CountryName)}";
 
-        if (matchup.OverallWinner.HasValue && matchup.OverallWinner.Value != 0)
+        var verdict = player1Wins == player2Wins
+            ? "Dead even"
+            : $"{SaphiFormat.Escape(player1Wins > player2Wins ? matchup.Player1.Name : matchup.Player2.Name)} leads by {Math.Abs(player1Wins - player2Wins)}";
+
+        if (ties > 0)
         {
-            var winner = matchup.OverallWinner.Value == 1 ? matchup.Player1 : matchup.Player2;
-            var loser = matchup.OverallWinner.Value == 1 ? matchup.Player2 : matchup.Player1;
-
-            embed.WithDescription($":trophy: {MessageTextFormat.Bold(winner.Name)} wins this matchup {MessageTextFormat.Bold(winner.Wins.ToString())} to {MessageTextFormat.Bold(loser.Wins.ToString())}!");
-        }
-        else
-        {
-            embed.WithDescription($":scales: Both players go even.");
-        }
-
-        var trackNames = new List<string>();
-        var player1Times = new List<string>();
-        var player2Times = new List<string>();
-
-        foreach (var comparison in matchup.Comparisons)
-        {
-            trackNames.Add(MessageTextFormat.Bold(comparison.TrackName));
-
-            if (comparison.Winner == 1)
-            {
-                player1Times.Add(MessageTextFormat.Bold(comparison.Player1TimeFormatted));
-                player2Times.Add(MessageTextFormat.Strikethrough(comparison.Player2TimeFormatted));
-            }
-            else if (comparison.Winner == 2)
-            {
-                player1Times.Add(MessageTextFormat.Strikethrough(comparison.Player1TimeFormatted));
-                player2Times.Add(MessageTextFormat.Bold(comparison.Player2TimeFormatted));
-            }
-            else
-            {
-                player1Times.Add(MessageTextFormat.Bold(comparison.Player1TimeFormatted));
-                player2Times.Add(MessageTextFormat.Bold(comparison.Player2TimeFormatted));
-            }
+            verdict += $" · {ties} {(ties == 1 ? "tie" : "ties")}";
         }
 
-        var tracksField = new EmbedFieldBuilder()
-            .WithName($":motorway: {MessageTextFormat.Bold("Track")}")
-            .WithValue(string.Join("\n", trackNames))
-            .WithIsInline(true);
+        return $"{score}\n{MessageTextFormat.Subtext(verdict)}";
+    }
 
-        var player1TimesField = new EmbedFieldBuilder()
-            .WithName($"{CountryEmoteMapper.MapCountryToEmote(matchup.Player1.CountryName)} {MessageTextFormat.Bold(matchup.Player1.Name)}")
-            .WithValue(string.Join("\n", player1Times))
-            .WithIsInline(true);
+    private static string BuildGroupHeading(MatchupResult matchup, int winner, int count) => winner switch
+    {
+        1 => $"{SaphiFormat.Player(matchup.Player1.Name, matchup.Player1.CountryName)} won {count}",
+        2 => $"{SaphiFormat.Player(matchup.Player2.Name, matchup.Player2.CountryName)} won {count}",
+        _ => $"🤝 {MessageTextFormat.Bold("Tied")} {count}"
+    };
 
-        var player2TimesField = new EmbedFieldBuilder()
-            .WithName($"{CountryEmoteMapper.MapCountryToEmote(matchup.Player2.CountryName)} {MessageTextFormat.Bold(matchup.Player2.Name)}")
-            .WithValue(string.Join("\n", player2Times))
-            .WithIsInline(true);
+    /// <summary>"Track — winner's time vs loser's time (+gap)"; on a tie both times are the same.</summary>
+    private static string BuildComparisonLine(MatchupComparison comparison, GameMode gameMode, bool showCategory)
+    {
+        var (winnerTime, loserTime) = comparison.Winner == 2
+            ? (comparison.Player2TimeFormatted, comparison.Player1TimeFormatted)
+            : (comparison.Player1TimeFormatted, comparison.Player2TimeFormatted);
 
-        embed.AddField(tracksField);
-        embed.AddField(player1TimesField);
-        embed.AddField(player2TimesField);
+        var gap = comparison.Winner == 0 || string.IsNullOrWhiteSpace(comparison.DifferenceFormatted) || comparison.DifferenceFormatted == "-"
+            ? null
+            : $"(+{comparison.DifferenceFormatted.TrimStart('-', '+')}{(gameMode.IsScoredInPoints ? " pts" : "")})";
 
-        return embed;
+        var track = MessageTextFormat.Bold(comparison.TrackName) + (showCategory ? $" ({comparison.CategoryName})" : "");
+
+        return $"{track} — {SaphiFormat.Join(SaphiFormat.Score(winnerTime, gameMode), "vs", SaphiFormat.Score(loserTime, gameMode), gap)}";
     }
 }

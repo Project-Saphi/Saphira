@@ -20,22 +20,18 @@ public class GenericAutocompleteHandler<TProvider> : AutocompleteHandler
         {
             var configuration = services.GetRequiredService<Configuration>();
             var provider = services.GetRequiredService<TProvider>();
-            var values = await provider.GetValuesAsync();
+            var userInput = (autocompleteInteraction.Data.Current.Value?.ToString() ?? "").Trim();
+            var suggestionCount = GetMaxSuggestionCount(configuration);
 
-            if (values != null && values.Count > 0)
-            {
-                var userInput = autocompleteInteraction.Data.Current.Value?.ToString() ?? "";
-                var suggestionCount = GetMaxSuggestionCount(configuration);
+            var values = provider is ISearchableValueProvider searchable
+                ? await searchable.SearchAsync(userInput, suggestionCount)
+                : Filter(await provider.GetValuesAsync(), userInput);
 
-                var suggestions = values
-                    .Where(v => v.Name.Contains(userInput, StringComparison.OrdinalIgnoreCase) || v.Id.ToString().Contains(userInput))
-                    .Take(suggestionCount)
-                    .Select(v => new AutocompleteResult(v.Name, v.Id.ToString()));
+            var suggestions = (values ?? [])
+                .Take(suggestionCount)
+                .Select(v => new AutocompleteResult(Truncate(v.Name), v.Id.ToString()));
 
-                return AutocompletionResult.FromSuccess(suggestions);
-            }
-
-            return AutocompletionResult.FromError(InteractionCommandError.Unsuccessful, "No values found");
+            return AutocompletionResult.FromSuccess(suggestions);
         }
         catch (Exception ex)
         {
@@ -43,6 +39,22 @@ public class GenericAutocompleteHandler<TProvider> : AutocompleteHandler
             return AutocompletionResult.FromError(InteractionCommandError.Unsuccessful, "An error occurred");
         }
     }
+
+    /// <summary>Matches anywhere in the name, listing names that start with the input first.</summary>
+    private static List<Value> Filter(List<Value>? values, string userInput)
+    {
+        if (values == null)
+        {
+            return [];
+        }
+
+        return [.. values
+            .Where(v => v.Name.Contains(userInput, StringComparison.OrdinalIgnoreCase) || v.Id.ToString() == userInput)
+            .OrderBy(v => v.Name.StartsWith(userInput, StringComparison.OrdinalIgnoreCase) ? 0 : 1)];
+    }
+
+    // Discord rejects suggestion names longer than 100 characters
+    private static string Truncate(string name) => name.Length <= 100 ? name : name[..99] + "…";
 
     private int GetMaxSuggestionCount(Configuration botConfiguration)
     {

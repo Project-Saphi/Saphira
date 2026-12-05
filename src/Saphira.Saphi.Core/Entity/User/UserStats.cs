@@ -14,7 +14,7 @@ public class UserStats
     public int LapPoints { get; set; }
 
     [JsonPropertyName("total_time")]
-    public int TotalTime { get; set; }
+    public long TotalTime { get; set; }
 
     [JsonPropertyName("total_time_formatted")]
     public string? TotalTimeFormatted { get; set; }
@@ -65,7 +65,7 @@ public class MostPlayedItem
     public int Id { get; set; }
 
     [JsonPropertyName("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [JsonPropertyName("submission_count")]
     public int SubmissionCount { get; set; }

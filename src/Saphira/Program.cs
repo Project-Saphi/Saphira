@@ -106,6 +106,7 @@ public class Program
             .AddSingleton(botConfiguration)
             .AddSingleton<CacheInvalidationService>()
             .AddSingleton<ISaphiApiClient, SaphiApiClient>()
+            .AddSingleton<SaphiCatalog>()
             .AddSingleton<IMessageLogger, ConsoleMessageLogger>()
             .AddSingleton<CronjobScheduler>()
             .AddSingleton<PaginationComponentHandler>()
