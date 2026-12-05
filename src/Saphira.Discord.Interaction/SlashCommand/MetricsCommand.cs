@@ -161,7 +161,7 @@ public class MetricsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagina
             : CombineTracks(metrics, definitions, tracks);
 
         var embed = new EmbedBuilder()
-            .WithColor(CardColor.Info)
+            .WithColor(CardColor.Primary)
             .WithTitle($"{playerName}'s metrics")
             .WithUrl(Client.ToAbsoluteUrl($"/user/profile/{playerId}"))
             .WithThumbnailUrl(avatarUrl)
