@@ -12,7 +12,7 @@ public static class SaphiIcons
     private static readonly Dictionary<string, string> GameModes = new()
     {
         { "time_trial", "⏱️" },
-        { "relic_race", "🏺" },
+        { "relic_race", "🏆" },
         { "ctr_challenge", "🪙" },
         { "arcade", "🎁" },
         { "crystal_challenge", "💎" },
