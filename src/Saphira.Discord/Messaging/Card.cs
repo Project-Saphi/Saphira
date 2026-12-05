@@ -4,7 +4,7 @@ namespace Saphira.Discord.Messaging;
 
 public static class CardColor
 {
-    public static readonly Color Primary = new(7433898);
+    public static readonly Color Primary = new(0x6B94DF);
     public static readonly Color Info = new(3901635);
     public static readonly Color Success = new(7844437);
     public static readonly Color Warning = new(16763981);

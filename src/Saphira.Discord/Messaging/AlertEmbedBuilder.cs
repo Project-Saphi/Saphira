@@ -15,7 +15,7 @@ public class AlertEmbedBuilder : EmbedBuilder
 
     public enum AlertColor
     {
-        Primary = 7433898,
+        Primary = 0x6B94DF,
         Info = 3901635,
         Success = 7844437,
         Warning = 16763981,

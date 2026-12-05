@@ -61,7 +61,7 @@ public class EventsCommand(ISaphiApiClient client, SaphiCatalog catalog, Paginat
             {
                 var subtitle = SaphiFormat.Dotted(trackName, search != null ? $"matching “{search}”" : null, $"{page.TotalItems} events");
 
-                return Card.Create(CardColor.Info)
+                return Card.Create(CardColor.Primary)
                     .WithHeader("Timeline", subtitle)
                     .WithDivider()
                     .WithLines(page.Items.Select(FormatEvent));
