@@ -11,7 +11,7 @@ public class EngineType
     public int GameId { get; set; }
 
     [JsonPropertyName("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [JsonPropertyName("submission_count")]
     public int SubmissionCount { get; set; }

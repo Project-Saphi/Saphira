@@ -8,7 +8,7 @@ public class Standard
     public int Id { get; set; }
 
     [JsonPropertyName("name")]
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [JsonPropertyName("display_order")]
     public int DisplayOrder { get; set; }

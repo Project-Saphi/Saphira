@@ -1,25 +1,36 @@
 namespace Saphira.Saphi.Api;
 
+/// <summary>
+/// v3 is preferred wherever an endpoint exists there. The v2 endpoints below have no v3 counterpart yet.
+/// </summary>
 public static class SaphiApiEndpoint
 {
-    public const string Tracks = "api/v2/tracks";
-    public const string Players = "api/v2/players";
-    public const string Profiles = "api/v2/profiles";
-    public const string Leaderboards = "api/v2/leaderboards";
-    public const string Submissions = "api/v2/submissions";
-    public const string Pbs = "api/v2/pbs";
+    // v3
+    public const string ReferenceData = "api/v3/reference-data";
+    public const string GameModes = "api/v3/game-modes";
+    public const string TrackCollections = "api/v3/track-collections";
+    public const string TrackTypes = "api/v3/track-types";
+    public const string Tracks = "api/v3/tracks";
+    public const string Leaderboards = "api/v3/leaderboards";
+    public const string Pbs = "api/v3/pbs";
+    public const string Matchups = "api/v3/matchups";
+    public const string Submissions = "api/v3/submissions";
+    public const string Players = "api/v3/players";
+    public const string SiteRecords = "api/v3/site-records";
+    public const string Events = "api/v3/events";
+    public const string Rankings = "api/v3/rankings";
+    public const string MetricDefinitions = "api/v3/metrics";
+
+    public static string Track(int trackId) => $"{Tracks}/{trackId}";
+    public static string TrackLeaderboard(int trackId) => $"{Leaderboards}/{trackId}";
+    public static string TrackSiteRecords(int trackId) => $"{Tracks}/{trackId}/site-records";
+    public static string Player(int userId) => $"{Players}/{userId}";
+    public static string PlayerStandards(int userId) => $"{Players}/{userId}/standards";
+    public static string PlayerMetrics(int userId) => $"{Players}/{userId}/metrics";
+    public static string Ranking(string rankingPath) => $"{Rankings}/{rankingPath}";
+
+    public const string PlayerSearch = "api/v2/players";
     public const string Countries = "api/v2/countries";
-    public const string Characters = "api/v2/characters";
-    public const string Engines = "api/v2/engines";
-    public const string Categories = "api/v2/categories";
-    public const string Standards = "api/v2/standards";
-    public const string SiteRecords = "api/v2/site-records";
-    public const string Matchups = "api/v2/matchups";
-    public const string RankingsPoints = "api/v2/rankings/points";
-    public const string RankingsAverageFinish = "api/v2/rankings/average-finish";
-    public const string RankingsAverageRank = "api/v2/rankings/average-rank";
-    public const string RankingsTotalTime = "api/v2/rankings/total-time";
-    public const string RankingsSrPr = "api/v2/rankings/sr-pr";
-    public const string RankingsMedalTable = "api/v2/rankings/medal-table";
-    public const string RankingsPercentile = "api/v2/rankings/percentile";
+
+    public static string PlayerUnlockables(int userId) => $"api/v2/profiles/{userId}/unlockables";
 }

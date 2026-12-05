@@ -52,7 +52,7 @@ public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger) : Base
             return;
         }
 
-        var playerResult = await client.GetPlayersAsync(discordId: (long)guildUser.Id, forceRefresh: true);
+        var playerResult = await client.SearchPlayersAsync(discordId: guildUser.Id, forceRefresh: true);
 
         if (!playerResult.Success || playerResult.Response == null || playerResult.Response.Data.Count == 0)
         {
@@ -60,15 +60,18 @@ public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger) : Base
             return;
         }
 
-        await VerifyUser(guildUser, verifiedRole);
+        await VerifyUser(guildUser, verifiedRole, playerResult.Response.Data.First().Name);
     }
 
     private async Task ShowVerificationInstructions(SocketGuildUser guildUser)
     {
+        var profileUrl = client.ToAbsoluteUrl("/user/edit-profile");
+        var profileLink = profileUrl != null ? MessageTextFormat.MaskedLink("user profile", profileUrl) : "user profile";
+
         var instructions = new StringBuilder()
             .AppendLine($":book: {MessageTextFormat.Bold("Verification Instructions")}")
             .AppendLine("")
-            .AppendLine($"To verify yourself, please enter your Discord ID in your {MessageTextFormat.MaskedLink("user profile", "https://5ever.crashteamranking.com/user/edit-profile")} on the website.")
+            .AppendLine($"To verify yourself, please enter your Discord ID in your {profileLink} on the website.")
             .AppendLine($"Your Discord ID is {MessageTextFormat.Code(guildUser.Id.ToString())}.")
             .AppendLine("")
             .AppendLine($"After entering your Discord ID in your user profile, run {MessageTextFormat.Code("/verify")} again.");
@@ -77,16 +80,16 @@ public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger) : Base
         await FollowupAsync(embed: instructionsAlert.Build());
     }
 
-    private async Task VerifyUser(SocketGuildUser guildUser, SocketRole verifiedRole)
+    private async Task VerifyUser(SocketGuildUser guildUser, SocketRole verifiedRole, string playerName)
     {
         try
         {
             await guildUser.AddRoleAsync(verifiedRole);
 
-            var successAlert = new SuccessAlertEmbedBuilder($"You are now verified.");
+            var successAlert = new SuccessAlertEmbedBuilder($"You are now verified as {MessageTextFormat.Bold(playerName)}.");
             await FollowupAsync(embed: successAlert.Build());
 
-            logger.Log(LogSeverity.Info, Context.User.Username, $"Verified user {guildUser.Username} ({guildUser.Id})");
+            logger.Log(LogSeverity.Info, Context.User.Username, $"Verified user {guildUser.Username} ({guildUser.Id}) as Saphi player {playerName}");
         }
         catch (Exception ex)
         {

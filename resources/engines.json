@@ -2,21 +2,21 @@
   {
     "id": "0",
     "name": "Balanced",
-    "emote": "<:balanced:1436694959892992072>"
+    "emote": "<:saphi_balanced:1578844213821444236>"
   },
   {
     "id": "1",
     "name": "Acceleration",
-    "emote": "<:accel:1436694958328512593>"
+    "emote": "<:saphi_accel:1578844215511613602>"
   },
   {
     "id": "2",
     "name": "Speed",
-    "emote": "<:speed:1436694961063071764>"
+    "emote": "<:saphi_speed:1578844212340858951>"
   },
   {
     "id": "3",
     "name": "Turn",
-    "emote": "<:turn:1436694962342461612>"
+    "emote": "<:saphi_turn:1578844210709135390>"
   }
 ]
