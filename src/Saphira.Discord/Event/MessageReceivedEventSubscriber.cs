@@ -4,17 +4,17 @@ using Saphira.Core;
 using Saphira.Core.Event;
 using Saphira.Core.Extensions.DependencyInjection;
 using Saphira.Core.Logging;
-using Saphira.Discord.Core.Entity.Guild.Member;
 using Saphira.Discord.Messaging;
+using Saphira.Discord.Moderation;
 
 namespace Saphira.Discord.Event;
 
+/// <summary>Logs direct messages and moderates server messages by the <see cref="MessageContentPolicy"/>s.</summary>
 [AutoRegister]
 public class MessageReceivedEventSubscriber(
-    DiscordSocketClient client, 
-    Configuration configuration, 
-    InviteLinkDetector inviteLinkDetector, 
-    RestrictedContentDetector restrictedContentDetector,
+    DiscordSocketClient client,
+    Configuration configuration,
+    MessageModerator moderator,
     IMessageLogger logger
     ) : IEventSubscriber
 {
@@ -38,25 +38,39 @@ public class MessageReceivedEventSubscriber(
 
     private async Task HandleMessageReceivedAsync(SocketMessage message)
     {
-        await LogDM(message);
-
-        if (message.Author.IsBot || GuildMember.IsTeamMember(message.Author))
+        if (DirectMessageLog.ShouldLog(message))
         {
-            return;
+            await LogDirectMessageAsync(message);
         }
 
-        await SuppressLivestreamEmbeds(message);
-        await RemoveDiscordInviteLinks(message);
-        await RemoveRestrictedContent(message);
+        await ModerateAsync(message, moderator.Decide(message));
     }
 
-    private async Task LogDM(SocketMessage message)
+    private async Task ModerateAsync(IMessage message, ModerationDecision decision)
     {
-        if (message.Channel is not SocketDMChannel dmChannel || message.Author.IsBot)
+        if (decision.SuppressEmbeds && message is IUserMessage userMessage)
+        {
+            await userMessage.ModifyAsync(m => m.Flags = MessageFlags.SuppressEmbeds);
+            logger.Log(LogSeverity.Verbose, "Saphira", $"Suppressed embeds for message {message.Id}");
+        }
+
+        if (!decision.Remove)
         {
             return;
         }
 
+        await message.DeleteAsync();
+
+        if (decision.Warning != null)
+        {
+            await message.Channel.SendMessageAsync(embed: new WarningAlertEmbedBuilder(decision.Warning).Build());
+        }
+
+        logger.Log(LogSeverity.Verbose, "Saphira", $"Deleted message {message.Id} from {message.Author.GlobalName} ({message.Author.Id}) by {decision.Policy}");
+    }
+
+    private async Task LogDirectMessageAsync(IMessage message)
+    {
         var guild = client.Guilds.FirstOrDefault(g => g.Id == configuration.GuildId);
 
         if (guild == null)
@@ -73,83 +87,12 @@ public class MessageReceivedEventSubscriber(
             return;
         }
 
-        if (targetChannel is not SocketTextChannel dmLogChannel)
+        if (targetChannel is not ITextChannel dmLogChannel)
         {
             logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.DmLogChannel} is not a text channel. Unable to log Saphira's DMs.");
             return;
         }
 
-        var content = new List<string>()
-        {
-            $"DM received by {message.Author.Mention} (`{message.Author.GlobalName}` - `{message.Author.Id}`)",
-            MessageTextFormat.BlockQuote(message.Content)
-        };
-
-        if (message.Attachments.Count > 0)
-        {
-            content.Add("");
-            content.Add("Attachments:");
-
-            foreach (var attachment in message.Attachments)
-            {
-                content.Add($"[{attachment.Filename}]({attachment.Url})");
-            }
-        }
-
-        await dmLogChannel.SendMessageAsync(String.Join('\n', content));
-    }
-
-    private async Task SuppressLivestreamEmbeds(SocketMessage message)
-    {
-        if (message.Channel is not SocketTextChannel textChannel)
-        {
-            return;
-        }
-
-        if (textChannel.Name == configuration.LivestreamsChannel && message is IUserMessage userMessage)
-        {
-            await userMessage.ModifyAsync(m =>
-            {
-                m.Flags = MessageFlags.SuppressEmbeds;
-            });
-
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Suppressed embeds for message {message.Id}");
-        }
-    }
-
-    private async Task RemoveDiscordInviteLinks(SocketMessage message)
-    {
-        if (message.Channel is not SocketTextChannel textChannel)
-        {
-            return;
-        }
-
-        if (inviteLinkDetector.MessageContainsInviteLink(message.Content))
-        {
-            await message.DeleteAsync();
-
-            var warningAlert = new WarningAlertEmbedBuilder($"{message.Author.Mention}, posting discord invite links is not allowed.");
-            await textChannel.SendMessageAsync(embed: warningAlert.Build());
-
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Deleted message {message.Id} from {message.Author.GlobalName} ({message.Author.Id}) due to containing a Discord invite link");
-        }
-    }
-
-    private async Task RemoveRestrictedContent(SocketMessage message)
-    {
-        if (message.Channel is not SocketTextChannel textChannel || message.Author is not SocketGuildUser guildUser)
-        {
-            return;
-        }
-
-        if (!GuildMember.IsVerified(guildUser) && GuildMember.IsNewUser(guildUser, DateTimeOffset.UtcNow) && restrictedContentDetector.MessageContainsRestrictedContent(message))
-        {
-            await message.DeleteAsync();
-
-            var warningAlert = new WarningAlertEmbedBuilder($"{message.Author.Mention}, new members cannot post images, links, attachments, or videos until they have been on the server for at least 12 hours.");
-            await textChannel.SendMessageAsync(embed: warningAlert.Build());
-
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Deleted message {message.Id} from {message.Author.GlobalName} ({message.Author.Id}) due to containing media.");
-        }
+        await dmLogChannel.SendMessageAsync(DirectMessageLog.Format(message));
     }
 }

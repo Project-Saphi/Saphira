@@ -6,13 +6,13 @@ using Saphira.Core.Extensions.DependencyInjection;
 using Saphira.Core.Logging;
 using Saphira.Core.Twitch;
 using Saphira.Discord.Core.Entity.Guild.Role;
-using Saphira.Discord.Core.Entity.Presence;
-using Saphira.Discord.Messaging;
+using Saphira.Discord.Livestream;
 
 namespace Saphira.Discord.Event;
 
+/// <summary>Announces new CTR streams and keeps the streaming role in step, as the livestream rules decide.</summary>
 [AutoRegister]
-public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configuration configuration, TwitchClient twitchClient, IMessageLogger logger) : IEventSubscriber
+public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configuration configuration, TwitchClient twitchClient, IMessageLogger logger, TimeProvider time) : IEventSubscriber
 {
     private bool _isRegistered = false;
 
@@ -39,11 +39,17 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
             return;
         }
 
-        await PostLivestream(guildUser, oldPresence, newPresence);
-        await ToggleStreamingRole(guildUser, newPresence);
+        var stream = LivestreamAnnouncement.FindNewStream(oldPresence, newPresence);
+
+        if (stream != null)
+        {
+            await AnnounceAsync(guildUser, stream);
+        }
+
+        await UpdateStreamingRoleAsync(guildUser, newPresence);
     }
 
-    private async Task PostLivestream(SocketGuildUser guildUser, SocketPresence oldPresence, SocketPresence newPresence)
+    private async Task AnnounceAsync(SocketGuildUser guildUser, StreamingGame stream)
     {
         var channel = guildUser.Guild.Channels.FirstOrDefault(c => c.Name == configuration.LivestreamsChannel);
 
@@ -53,76 +59,31 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
             return;
         }
 
-        if (channel is not SocketTextChannel livestreamsChannel)
+        if (channel is not ITextChannel livestreamsChannel)
         {
             logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.LivestreamsChannel} is not a text channel. Unable to post new livestreams.");
             return;
         }
 
-        var isNewStream = !(oldPresence.Activities?.Any(a => Activity.IsCTRStream(a)) ?? false);
-        var streamActivity = newPresence.Activities?.FirstOrDefault(a => Activity.IsCTRStream(a));
+        var embed = LivestreamAnnouncement.BuildEmbed(guildUser, stream, time.GetUtcNow());
+        var twitchAccount = LivestreamAnnouncement.FindTwitchAccount(stream);
+        var preview = twitchAccount != null ? await twitchClient.FetchStreamPreview(twitchAccount) : null;
 
-        if (!isNewStream || streamActivity == null || streamActivity is not StreamingGame game)
+        if (preview == null)
         {
+            await livestreamsChannel.SendMessageAsync(embed: embed.Build());
             return;
         }
 
-        var embed = GetEmbedForStream(guildUser, streamActivity, game);
+        var attachment = new FileAttachment(preview, "thumbnail.jpg");
+        embed.WithThumbnailUrl($"attachment://{attachment.FileName}");
 
-        FileAttachment? attachment = null;
-        var streamingPlatform = Activity.GetStreamingPlatform(streamActivity.Name);
-
-        if (streamingPlatform == StreamingPlatform.Twitch)
-        {
-            var accountName = Twitch.ExtractAccountNameFromStreamUrl(game.Url);
-            var imageStream = await twitchClient.FetchStreamPreview(accountName ?? "");
-
-            if (imageStream != null)
-            {
-                attachment = new FileAttachment(imageStream, "thumbnail.jpg");
-                embed.WithThumbnailUrl($"attachment://{attachment.Value.FileName}");
-            }
-        }
-
-        if (attachment != null)
-        {
-            await livestreamsChannel.SendFileAsync(attachment.Value, embed: embed.Build());
-            return;
-        }
-
-        await livestreamsChannel.SendMessageAsync(embed: embed.Build());
+        await livestreamsChannel.SendFileAsync(attachment, embed: embed.Build());
     }
 
-    private EmbedBuilder GetEmbedForStream(SocketGuildUser guildUser, IActivity streamActivity, StreamingGame game)
+    private async Task UpdateStreamingRoleAsync(SocketGuildUser guildUser, IPresence presence)
     {
-        var streamingPlatform = Activity.GetStreamingPlatform(streamActivity.Name);
-
-        var data = new[]
-        {
-            $"{MessageTextFormat.Bold("Streamer")}: {guildUser.Mention}",
-            $"{MessageTextFormat.Bold("Title")}: ```{streamActivity.Details}```",
-            $"{MessageTextFormat.Bold("Game")}: Crash Team Racing",
-            $"{MessageTextFormat.Bold("Channel")}: {game.Url}",
-        };
-
-        var embed = new EmbedBuilder()
-            .WithAuthor($"New Livestream on {streamActivity.Name}", url: game.Url)
-            .WithColor(streamingPlatform.HasValue ? (uint) streamingPlatform.Value : Color.Default)
-            .WithUrl(game.Url)
-            .WithTimestamp(DateTimeOffset.Now);
-
-        var detailsField = new EmbedFieldBuilder()
-            .WithName(":receipt: Details")
-            .WithValue(String.Join('\n', data));
-
-        embed.AddField(detailsField);
-
-        return embed;
-    }
-
-    private async Task ToggleStreamingRole(SocketGuildUser guildUser, SocketPresence presence)
-    {
-        var streamingRole = guildUser.Guild.Roles.Where(r => GuildRole.IsStreamingRole(r)).FirstOrDefault();
+        var streamingRole = guildUser.Guild.Roles.FirstOrDefault(GuildRole.IsStreamingRole);
 
         if (streamingRole == null)
         {
@@ -130,19 +91,17 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
             return;
         }
 
-        var isStreaming = presence.Activities?.Any(a => Activity.IsCTRStream(a)) ?? false;
-        var hasStreamingRole = guildUser.Roles.Contains(streamingRole);
-
-        if (isStreaming && !hasStreamingRole)
+        switch (StreamingRoleRule.Decide(presence, guildUser.Roles.Any(r => r.Id == streamingRole.Id)))
         {
-            await guildUser.AddRoleAsync(streamingRole);
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Added role '{streamingRole.Name}' to {guildUser.GlobalName} ({guildUser.Id})");
-        }
+            case RoleChange.Add:
+                await guildUser.AddRoleAsync(streamingRole);
+                logger.Log(LogSeverity.Verbose, "Saphira", $"Added role '{streamingRole.Name}' to {guildUser.GlobalName} ({guildUser.Id})");
+                break;
 
-        if (!isStreaming && hasStreamingRole)
-        {
-            await guildUser.RemoveRoleAsync(streamingRole);
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Removed role '{streamingRole.Name}' from {guildUser.GlobalName} ({guildUser.Id})");
+            case RoleChange.Remove:
+                await guildUser.RemoveRoleAsync(streamingRole);
+                logger.Log(LogSeverity.Verbose, "Saphira", $"Removed role '{streamingRole.Name}' from {guildUser.GlobalName} ({guildUser.Id})");
+                break;
         }
     }
 }
