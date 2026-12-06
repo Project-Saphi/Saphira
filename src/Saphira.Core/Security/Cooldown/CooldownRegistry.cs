@@ -1,66 +1,69 @@
-﻿using Discord.WebSocket;
+﻿namespace Saphira.Core.Security.Cooldown;
 
-namespace Saphira.Core.Security.Cooldown;
-
-public class CooldownRegistry(TimeSpan cooldown)
+/// <summary>
+/// When each user last did an action. Users are keyed by id: the same Discord user can arrive as different
+/// objects from one interaction to the next. Interactions run concurrently, so every access is locked.
+/// </summary>
+public class CooldownRegistry(TimeSpan cooldown, TimeProvider time)
 {
-    private readonly List<CooldownRegistryEntry> _entries = [];
+    private readonly Dictionary<(ulong UserId, string ActionName), CooldownRegistryEntry> _entries = [];
+    private readonly Lock _lock = new();
 
-    public void AddEntry(SocketGuildUser guildUser, string actionName, bool overrideIfExists = false)
+    public TimeSpan Cooldown => cooldown;
+
+    public void AddEntry(ulong userId, string actionName, bool overrideIfExists = false)
     {
-        var existingEntry = _entries.FirstOrDefault(e => e.GuildUser == guildUser && e.ActionName == actionName);
-
-        if (existingEntry != null && !overrideIfExists)
+        lock (_lock)
         {
-            throw new ArgumentException($"There is already a cooldown entry for user {guildUser.Id} and action {actionName}");
-        }
+            if (_entries.ContainsKey((userId, actionName)) && !overrideIfExists)
+            {
+                throw new ArgumentException($"There is already a cooldown entry for user {userId} and action {actionName}");
+            }
 
-        if (existingEntry != null)
-        {
-            var updatedEntry = existingEntry with { LastExecuted = DateTime.Now };
-            var index = _entries.IndexOf(existingEntry);
-
-            _entries[index] = updatedEntry;
-        }
-        else
-        {
-            _entries.Add(new CooldownRegistryEntry(guildUser, actionName, DateTime.Now));
+            _entries[(userId, actionName)] = new CooldownRegistryEntry(userId, actionName, time.GetUtcNow());
         }
     }
 
-    public bool IsEntryExpired(SocketGuildUser guildUser, string actionName)
+    /// <summary>Whether the user may do the action again: they never did, or the cooldown has passed since.</summary>
+    public bool IsEntryExpired(ulong userId, string actionName)
     {
-        var existingEntry = _entries.FirstOrDefault(e => e.GuildUser == guildUser && e.ActionName == actionName);
-
-        if (existingEntry == null)
+        lock (_lock)
         {
-            return true;
+            return !_entries.TryGetValue((userId, actionName), out var entry) || IsExpired(entry);
         }
-
-        return _entries.Any(e => e.GuildUser == guildUser && e.ActionName == actionName && DateTime.Now - e.LastExecuted > cooldown);
     }
 
-    public void RemoveEntry(SocketGuildUser guildUser, string actionName)
+    public void RemoveEntry(ulong userId, string actionName)
     {
-        var existingEntry = _entries.FirstOrDefault(e => e.GuildUser == guildUser && e.ActionName == actionName);
-
-        if (existingEntry == null)
+        lock (_lock)
         {
-            throw new ArgumentException($"No cooldown entry for user {guildUser.Id} and action {actionName} exists.");
+            if (!_entries.Remove((userId, actionName)))
+            {
+                throw new ArgumentException($"No cooldown entry for user {userId} and action {actionName} exists.");
+            }
         }
-
-        _entries.Remove(existingEntry);
     }
 
     public void CleanupExpiredEntries()
     {
-        _entries.RemoveAll(e => DateTime.Now - e.LastExecuted > cooldown);
+        lock (_lock)
+        {
+            foreach (var key in _entries.Where(e => IsExpired(e.Value)).Select(e => e.Key).ToList())
+            {
+                _entries.Remove(key);
+            }
+        }
     }
 
-    public int CountEntries(SocketGuildUser? guildUser = null, string? actionName = null)
+    public int CountEntries(ulong? userId = null, string? actionName = null)
     {
-        return _entries.Count(e =>
-            (guildUser == null || e.GuildUser == guildUser) &&
-            (actionName == null || e.ActionName == actionName));
+        lock (_lock)
+        {
+            return _entries.Values.Count(e =>
+                (userId == null || e.UserId == userId) &&
+                (actionName == null || e.ActionName == actionName));
+        }
     }
+
+    private bool IsExpired(CooldownRegistryEntry entry) => time.GetUtcNow() - entry.LastExecuted > cooldown;
 }

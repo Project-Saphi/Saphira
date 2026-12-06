@@ -1,6 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Saphira.Core;
 using Saphira.Core.Logging;
@@ -72,7 +71,7 @@ public class InteractionHandler(IServiceProvider serviceProvider)
 
     private async Task HandleSlashCommandExecuted(SlashCommandInfo commandInfo, IInteractionContext interactionContext, IResult result)
     {
-        if (!result.IsSuccess || interactionContext.User is not SocketGuildUser guildUser)
+        if (!result.IsSuccess || interactionContext.User is not IGuildUser guildUser)
         {
             return;
         }
@@ -82,7 +81,7 @@ public class InteractionHandler(IServiceProvider serviceProvider)
         if (hasCooldownAttribute)
         {
             var registryName = _cooldownService.CreateCooldownRegistryName(commandInfo.Name);
-            _cooldownService.AddActionCooldown(registryName, guildUser, "usage", true);
+            _cooldownService.AddActionCooldown(registryName, guildUser.Id, RequireCooldownExpired.ActionName, true);
         }
     }
 

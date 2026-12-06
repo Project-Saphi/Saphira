@@ -9,7 +9,7 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class ProfileCommand : BaseCommand
+public class ProfileCommand(TimeProvider time) : BaseCommand
 {
     public override SlashCommandMetadata GetMetadata()
     {
@@ -30,7 +30,7 @@ public class ProfileCommand : BaseCommand
         }
 
         var embed = new EmbedBuilder()
-            .WithTimestamp(DateTimeOffset.Now)
+            .WithTimestamp(time.GetUtcNow())
             .WithThumbnailUrl(guildUser.GetDisplayAvatarUrl())
             .WithAuthor($"{guildUser.GlobalName}'s profile", guildUser.GetDisplayAvatarUrl());
 

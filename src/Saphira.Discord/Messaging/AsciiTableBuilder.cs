@@ -96,16 +96,10 @@ public class AsciiTableBuilder
         if (_wrapInCodeBlock)
         {
             table.Append("```");
-        }
-        else
-        {
-            if (table.Length > 0 && table[table.Length - 1] == '\n')
-            {
-                table.Length--;
-            }
+            return table.ToString();
         }
 
-        return table.ToString();
+        return table.ToString().TrimEnd('\r', '\n');
     }
 
     private List<int> CalculateColumnWidths()

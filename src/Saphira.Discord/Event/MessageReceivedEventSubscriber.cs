@@ -142,7 +142,7 @@ public class MessageReceivedEventSubscriber(
             return;
         }
 
-        if (!GuildMember.IsVerified(guildUser) && GuildMember.IsNewUser(guildUser) && restrictedContentDetector.MessageContainsRestrictedContent(message))
+        if (!GuildMember.IsVerified(guildUser) && GuildMember.IsNewUser(guildUser, DateTimeOffset.UtcNow) && restrictedContentDetector.MessageContainsRestrictedContent(message))
         {
             await message.DeleteAsync();
 

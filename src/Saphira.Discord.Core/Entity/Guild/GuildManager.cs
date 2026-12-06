@@ -1,28 +1,22 @@
 using Discord;
-using Discord.WebSocket;
 using Saphira.Discord.Core.Entity.Presence;
 
 namespace Saphira.Discord.Core.Entity.Guild;
 
 public class GuildManager
 {
-    public static List<(SocketGuildUser User, IActivity Activity)> FindCTRStreamActivities(SocketGuild guild)
+    /// <summary>The members streaming CTR right now, each with their stream.</summary>
+    public static List<(IGuildUser User, IActivity Activity)> FindCTRStreamActivities(IEnumerable<IGuildUser> users)
     {
-        var streamers = new List<(SocketGuildUser, IActivity)>();
+        var streamers = new List<(IGuildUser, IActivity)>();
 
-        foreach (var user in guild.Users)
+        foreach (var user in users)
         {
             var streamingActivity = user.Activities?.FirstOrDefault(a => a.Type == ActivityType.Streaming);
 
-            if (streamingActivity == null)
-            {
-                continue;
-            }
-
-            if (Activity.IsCTRStream(streamingActivity))
+            if (streamingActivity != null && Activity.IsCTRStream(streamingActivity))
             {
                 streamers.Add((user, streamingActivity));
-                continue;
             }
         }
 

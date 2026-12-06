@@ -1,7 +1,6 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
-using Saphira.Discord.Core.Entity.Guild.Role;
+using Saphira.Discord.Core.Entity.Guild.Member;
 
 namespace Saphira.Discord.Core.Interaction.Precondition;
 
@@ -14,16 +13,16 @@ public class RequireTeamMemberRole : PreconditionAttribute
         IServiceProvider services
         )
     {
-        if (context.User is not SocketGuildUser guildUser)
+        if (context.User is not IGuildUser guildUser)
         {
             return Task.FromResult(PreconditionResult.FromError("User not found."));
         }
 
-        if (guildUser.Roles.Any(role => GuildRole.IsTeamRole(role)))
+        if (GuildMember.IsTeamMember(guildUser))
         {
             return Task.FromResult(PreconditionResult.FromSuccess());
         }
 
         return Task.FromResult(PreconditionResult.FromError("You don't have permission to use this command."));
-      }
+    }
 }

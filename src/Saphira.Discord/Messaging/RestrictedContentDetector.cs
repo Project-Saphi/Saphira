@@ -1,10 +1,10 @@
-using Discord.WebSocket;
+using Discord;
 
 namespace Saphira.Discord.Messaging;
 
 public class RestrictedContentDetector
 {
-    public bool MessageContainsRestrictedContent(SocketMessage message)
+    public bool MessageContainsRestrictedContent(IMessage message)
     {
         return message.Attachments.Count != 0 || message.Embeds.Count != 0 || MessageContainsUrl(message.Content);
     }

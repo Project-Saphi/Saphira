@@ -6,7 +6,7 @@ namespace Saphira.Core;
 
 public class Application(IMessageLogger logger)
 {
-    public DateTime StartTime { get; set; }
+    public DateTimeOffset StartTime { get; set; }
 
     public List<Assembly> LoadAssemblies()
     {
