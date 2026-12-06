@@ -321,165 +321,88 @@ All messages contain the current timestamp, the source, and the message.
 
 ## Pagination
 
-When a command returns a large dataset (such as a leaderboard, lists of tracks, or player statistics), pagination is a good way to reduce the amount of output that Saphira creates at once. The main idea behind pagination is to not run into Discord's message length limit. To achieve that, Saphira provides a simple and clean API for implementing pagination through two specialized builder classes.
+When a command returns a large dataset (such as a leaderboard, lists of tracks, or player statistics), pagination keeps each message short and below Discord's limits. Saphira provides one builder for this, `PaginatedCardBuilder<T>`, which draws a page, appends the controls below it and handles every click on them.
 
 ### Pagination Architecture
 
-Saphira's pagination system consists of three classes:
-
 | Class | Description |
 |-------|-------------|
-| `PaginationBuilderBase<T, TBuilder>` | Abstract base class providing common pagination functionality |
-| `ListPaginationBuilder<T>` | For paginating in-memory lists where all data is available upfront |
-| `CallbackPaginationBuilder<T>` | For paginating data fetched asynchronously (e.g., from an API) |
+| `PaginatedCardBuilder<T>` | Builds the first page and registers the pagination; draws every further page on demand |
+| `PaginationComponentHandler` | Singleton that keeps the state of every open pagination and routes clicks to it. States expire after 10 minutes |
+| `PaginatedCard` | The built first page: `Components` (and `Embed` for embed pages), `TotalItems` and the pagination `Id` |
+| `PageRequest` / `PageResult<T>` | What a fetch callback is asked for (page, page size, switcher selections) and what it returns (items, total) |
+| `PageView<T>` | What a renderer gets: the items of the page, page number, page count, total and selections |
+| `CardViewOption` | One option of a switcher: value, label, optional description and emote |
 
-To use either pagination builder, inject the `PaginationComponentHandler` into your command constructor:
+Inject the `PaginationComponentHandler` into your command constructor:
 
 ```csharp
-using Discord.Interactions;
-using Saphira.Discord.Interaction.SlashCommand;
-using Saphira.Discord.Pagination.Component;
-using Saphira.Saphi.Api;
-
-public class TracksCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
+public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
     // Other code ...
 }
 ```
 
-The `PaginationComponentHandler` is a singleton service that keeps track of all registered pagination state across all commands.
+### Items
 
-### ListPaginationBuilder
+Items come either from memory or are fetched page by page:
 
-Use `ListPaginationBuilder` when all data is available in memory. This is ideal for smaller datasets that can be fetched in a single request.
+- `WithItems(items)` - The complete list, paged in memory
+- `WithItems(view => items)` - In-memory items that depend on the main switcher, e.g. filtered by category
+- `WithFetch(async request => new PageResult<T>(items, total))` - Fetches one page at a time, e.g. from the API. `request.Page`, `request.PageSize` and `request.Get(switcherKey)` describe the page that is asked for
 
-```csharp
-using Discord;
-using Discord.Interactions;
-using Saphira.Discord.Core.Interaction.Precondition;
-using Saphira.Discord.Interaction.SlashCommand;
-using Saphira.Discord.Pagination.Builder;
-using Saphira.Discord.Pagination.Component;
-using Saphira.Saphi.Api;
-using Saphira.Saphi.Core.Entity;
+### Rendering
 
-[RequireTextChannel]
-public class TracksCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
-{
-    private readonly int EntriesPerPage = 20;
+Each page is drawn either as a Components V2 card or as a classic embed:
 
-    [SlashCommand("tracks", "Get the list of all custom tracks")]
-    public async Task HandleCommand()
-    {
-        var result = await client.GetCustomTracksAsync();
+- `WithRenderer(page => ContainerBuilder)` - A card, sent with `FollowupCardAsync(card.Components)`. Good for long text such as leaderboards
+- `WithEmbedRenderer(page => EmbedBuilder)` - An embed, sent with `FollowupEmbedAsync(card.Embed!, card.Components)`. Good for small cards side by side as inline fields (3 per row, or 2 next to a thumbnail; at most 25 fields)
 
-        if (!result.Success || result.Response == null)
-        {
-            // Handle error ...
-            return;
-        }
+The helpers in `Saphira.Discord.Messaging` cover the common layouts: `Card` for cards, and `EmbedLayout` for embeds (`WithEmptyLine`, `WithEmptyColumn`, `WithTwoColumns` and `Column`, which keeps a field value under Discord's limit of 1024 characters).
 
-        var tracks = result.Response.Data;
+### Switchers
 
-        var paginationBuilder = new ListPaginationBuilder<Track>(paginationComponentHandler)
-            .WithItems(tracks)
-            .WithPageSize(EntriesPerPage)
-            .WithRenderPageCallback((pageTracks, pageNumber) => GetEmbedForPage(pageTracks, pageNumber))
-            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
+Switchers change what a page shows without running the command again, such as the game mode, collection or category. Every switcher is a dropdown below the page; one with fewer than two options is hidden.
 
-        var (embed, components) = paginationBuilder.Build();
+- `WithViews(placeholder, options, initialView)` - The main switcher, read back as `request.View` and `page.View`
+- `WithSwitcher(key, placeholder, selections => options, initialValue)` - A further switcher. Its options may depend on the switchers before it, e.g. the categories of the selected game mode. When a change elsewhere makes the selected option disappear, the first remaining one is selected
 
-        await RespondAsync(embed: embed, components: components);
-    }
+Switching starts over at the start page. By default that is the first page; `StartOnLastPage()` opens on the last page instead and returns there after a switch, e.g. for a history whose newest entries come last.
 
-    private EmbedBuilder GetEmbedForPage(List<Track> pageTracks, int pageNumber)
-    {
-        var embed = new EmbedBuilder();
+### Access
 
-        // Create the embed for your page ...
+- `WithOwner(userId)` - Only the user who ran the command may use the controls; others are told so privately
+- `WithFilter(component => ...)` - A custom check of who may use the controls
 
-        return embed;
-    }
-}
-```
+Without either, anyone may use them, which suits public answers such as `/achievements` and `/metrics`.
 
-The `ListPaginationBuilder` provides a fluent API with the following methods:
-
-- `WithItems` - Provide the complete list of items to paginate
-- `WithPageSize` - Specify how many items per page to show
-- `WithRenderPageCallback` - Provide a callback function `(items, currentPage) => EmbedBuilder` triggered on page changes
-- `WithCustomId` - Provide a custom GUID for your pagination
-- `WithFilter` - Provide a custom filter to control who can interact with the pagination
-
-### CallbackPaginationBuilder
-
-Use `CallbackPaginationBuilder` when data needs to be fetched asynchronously for each page. This is ideal for large datasets where fetching all data upfront would be inefficient.
+### Example
 
 ```csharp
-using Discord;
-using Discord.Interactions;
-using Saphira.Discord.Core.Interaction.Precondition;
-using Saphira.Discord.Interaction.SlashCommand;
-using Saphira.Discord.Pagination.Builder;
-using Saphira.Discord.Pagination.Component;
-using Saphira.Saphi.Api;
-using Saphira.Saphi.Core.Entity.Leaderboard;
-
-[RequireTextChannel]
-public class LeaderboardCommand(ISaphiApiClient client, PaginationComponentHandler paginationComponentHandler) : BaseCommand
-{
-    private readonly int EntriesPerPage = 15;
-
-    [SlashCommand("leaderboard", "Get the leaderboard for a track")]
-    public async Task HandleCommand(int track, int category)
+var card = await new PaginatedCardBuilder<Track>(paginationComponentHandler)
+    .WithPageSize(12)
+    .WithItems(tracks)
+    .WithEmbedRenderer(page =>
     {
-        var initialResult = await client.GetTrackLeaderboardAsync(track, category, page: 1, perPage: EntriesPerPage);
+        var embed = new EmbedBuilder()
+            .WithColor(CardColor.Primary)
+            .WithTitle("Saphi Tracks")
+            .WithDescription($"{page.TotalItems} tracks");
 
-        if (!initialResult.Success || initialResult.Response == null)
+        foreach (var track in page.Items)
         {
-            // Handle error ...
-            return;
+            embed.AddField(track.Name, $"by {track.Author}", inline: true);
         }
 
-        var totalItems = initialResult.Response.Meta.Total;
-
-        var paginationBuilder = new CallbackPaginationBuilder<LeaderboardEntry>(paginationComponentHandler)
-            .WithTotalItems(totalItems)
-            .WithPageSize(EntriesPerPage)
-            .WithFetchCallback(async (page, perPage) =>
-            {
-                var result = await client.GetTrackLeaderboardAsync(track, category, page, perPage);
-                return result.Response?.Data ?? [];
-            })
-            .WithRenderPageCallback((entries, currentPage, totalPages) => GetEmbedForPage(entries, currentPage, totalPages))
-            .WithFilter((component) => Task.FromResult(new PaginationFilterResult(component.User.Id == Context.User.Id)));
-
-        var (embed, components) = await paginationBuilder.BuildAsync();
-
-        await RespondAsync(embed: embed, components: components);
-    }
-
-    private EmbedBuilder GetEmbedForPage(List<LeaderboardEntry> entries, int currentPage, int totalPages)
-    {
-        var embed = new EmbedBuilder();
-
-        // Create the embed for your page ...
-
         return embed;
-    }
-}
+    })
+    .WithOwner(Context.User.Id)
+    .BuildAsync();
+
+await FollowupEmbedAsync(card.Embed!, card.Components);
 ```
 
-The `CallbackPaginationBuilder` provides a fluent API with the following methods:
-
-- `WithTotalItems` - Specify the total number of items (used to calculate page count)
-- `WithPageSize` - Specify how many items per page to show
-- `WithFetchCallback` - Provide an async callback `(page, perPage) => Task<List<T>>` to fetch data for each page
-- `WithRenderPageCallback` - Provide a callback `(items, currentPage, totalPages) => EmbedBuilder` triggered on page changes
-- `WithCustomId` - Provide a custom GUID for your pagination
-- `WithFilter` - Provide a custom filter to control who can interact with the pagination
-
-Note that `CallbackPaginationBuilder` uses `BuildAsync()` instead of `Build()` since it needs to fetch the initial page data asynchronously.
+If a command builds a card but then doesn't send it (e.g. because the API failed), call `paginationComponentHandler.UnregisterPagination(card.Id)` so its state doesn't linger until it expires.
 
 ## ASCII Tables
 
