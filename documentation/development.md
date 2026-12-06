@@ -13,6 +13,7 @@
 - [Pagination](#pagination)
 - [ASCII Tables](#ascii-tables)
 - [Message Content Policies](#message-content-policies)
+- [Tests](#tests)
 
 ## Project Structure
 
@@ -481,3 +482,23 @@ public class CapsLockPolicy : MessageContentPolicy
 ```csharp
 .AddTransient<MessageContentPolicy, CapsLockPolicy>()
 ```
+
+## Tests
+
+Every assembly has a test project of the same name with a `.Tests` suffix under `tests/`, e.g. `tests/Saphira.Saphi.Api.Tests` for `src/Saphira.Saphi.Api`. The tests use [NUnit](https://nunit.org) and mock with [Moq](https://github.com/devlooped/moq).
+
+```bash
+dotnet test Saphira.sln                          # everything
+dotnet test tests/Saphira.Saphi.Api.Tests        # one assembly
+```
+
+Keep code testable along these lines:
+
+- **Take the clock from `TimeProvider`**, never from `DateTime.Now` or `DateTimeOffset.UtcNow`. It is registered as a singleton; tests pass a `FakeTimeProvider` and move it forward with `Advance`, e.g. to let a cooldown or a card's controls expire.
+- **Work with Discord's interfaces** (`IUser`, `IGuildUser`, `IMessage`, `ITextChannel`, `IPresence`, `IComponentInteraction`) rather than the `Socket…` classes, which can't be created or mocked. Look a member's roles up with `GuildMember.GetRoles`.
+- **Key users by id**, not by object: the same user can arrive as different objects.
+- **Keep decisions apart from Discord calls.** Subscribers and cronjobs only deliver; what to do is decided by a plain class, e.g. the `MessageContentPolicy` classes for moderation, `LivestreamAnnouncement` and `StreamingRoleRule` for streams, `SubmissionFeed` and `RecentSubmissionCardBuilder` for the submission feed.
+- **Mock the Saphi API through `ISaphiApiClient`.** To test `SaphiApiClient` itself, give it an `HttpClient` over a mocked `HttpMessageHandler` (see `FakeSaphiApi`).
+- **Register services in `Startup.BuildServiceProvider`.** `Saphira.Tests` builds the real container from it, without connecting to Discord, and checks that every cronjob, event subscriber, value provider and command module can be created, so a missing registration fails a test instead of the bot. The container also validates itself when it is built.
+
+The emote mappers read `resources/*.json` from the output directory, so a test project that formats emotes copies those files, as `Saphira.Discord.Interaction.Tests` does.
