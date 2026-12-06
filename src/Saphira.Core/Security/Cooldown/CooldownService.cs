@@ -7,6 +7,9 @@ namespace Saphira.Core.Security.Cooldown;
 public class CooldownService(IMessageLogger logger, TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, CooldownRegistry> _registries = [];
+    private readonly ConcurrentDictionary<ulong, Reservation> _reservations = [];
+
+    private record Reservation(string RegistryName, ulong UserId, string ActionName, DateTimeOffset StartedAt);
 
     public string CreateCooldownRegistryName(string commandName)
     {
@@ -66,6 +69,40 @@ public class CooldownService(IMessageLogger logger, TimeProvider time)
     {
         GetRegistry(registryName).AddEntry(userId, actionName, overrideIfExists);
         logger.Log(LogSeverity.Verbose, "Saphira", $"Added new cooldown for user {userId} for action '{actionName}' to registry '{registryName}'");
+    }
+
+    /// <summary>
+    /// Checks and starts the cooldown in one step. The start is held under <paramref name="reservationId"/>, e.g. the
+    /// interaction's id, until <see cref="SettleCooldown"/> keeps or hands it back.
+    /// </summary>
+    public bool TryStartCooldown(string registryName, ulong userId, string actionName, ulong reservationId)
+    {
+        if (!GetRegistry(registryName).TryStart(userId, actionName, out var startedAt))
+        {
+            return false;
+        }
+
+        _reservations[reservationId] = new Reservation(registryName, userId, actionName, startedAt);
+        logger.Log(LogSeverity.Verbose, "Saphira", $"Started cooldown for user {userId} for action '{actionName}' in registry '{registryName}'");
+        return true;
+    }
+
+    /// <summary>
+    /// Keeps the cooldown started under <paramref name="reservationId"/>, or hands it back when the action didn't happen
+    /// after all, e.g. because another check refused it. Unknown ids are ignored.
+    /// </summary>
+    public void SettleCooldown(ulong reservationId, bool keep)
+    {
+        if (!_reservations.TryRemove(reservationId, out var reservation) || keep)
+        {
+            return;
+        }
+
+        if (_registries.TryGetValue(reservation.RegistryName, out var registry))
+        {
+            registry.RemoveEntryIfStartedAt(reservation.UserId, reservation.ActionName, reservation.StartedAt);
+            logger.Log(LogSeverity.Verbose, "Saphira", $"Handed back cooldown for user {reservation.UserId} for action '{reservation.ActionName}' in registry '{reservation.RegistryName}'");
+        }
     }
 
     public bool CanUseActionAgain(string registryName, ulong userId, string actionName) =>

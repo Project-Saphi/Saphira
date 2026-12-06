@@ -31,11 +31,14 @@ public class InteractionHandler(IServiceProvider serviceProvider)
 
         _interactionService.Log += LogAsync;
         _interactionService.InteractionExecuted += HandleInteractionExecuted;
-        _interactionService.SlashCommandExecuted += HandleSlashCommandExecuted;
     }
 
     private async Task HandleInteractionExecuted(ICommandInfo commandInfo, IInteractionContext context, IResult result)
     {
+        // a cooldown started by RequireCooldownExpired counts once the command ran, even if it then failed;
+        // when another precondition stopped it, the user gets the cooldown back
+        _cooldownService.SettleCooldown(context.Interaction.Id, keep: result.Error != InteractionCommandError.UnmetPrecondition);
+
         if (!result.IsSuccess)
         {
             var errorMessage = result.Error switch
@@ -66,22 +69,6 @@ public class InteractionHandler(IServiceProvider serviceProvider)
             {
                 _logger.Log(LogSeverity.Error, "Saphira", $"Failed to send error response: {ex.Message}");
             }
-        }
-    }
-
-    private async Task HandleSlashCommandExecuted(SlashCommandInfo commandInfo, IInteractionContext interactionContext, IResult result)
-    {
-        if (!result.IsSuccess || interactionContext.User is not IGuildUser guildUser)
-        {
-            return;
-        }
-
-        var hasCooldownAttribute = commandInfo.Module.Preconditions.Any(attr => attr is RequireCooldownExpired);
-
-        if (hasCooldownAttribute)
-        {
-            var registryName = _cooldownService.CreateCooldownRegistryName(commandInfo.Name);
-            _cooldownService.AddActionCooldown(registryName, guildUser.Id, RequireCooldownExpired.ActionName, true);
         }
     }
 

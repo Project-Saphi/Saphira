@@ -24,6 +24,38 @@ public class CooldownRegistry(TimeSpan cooldown, TimeProvider time)
         }
     }
 
+    /// <summary>
+    /// Starts the cooldown if the user may do the action, in one step, so two simultaneous attempts can't both pass.
+    /// <paramref name="startedAt"/> identifies this start for <see cref="RemoveEntryIfStartedAt"/>.
+    /// </summary>
+    public bool TryStart(ulong userId, string actionName, out DateTimeOffset startedAt)
+    {
+        lock (_lock)
+        {
+            startedAt = time.GetUtcNow();
+
+            if (_entries.TryGetValue((userId, actionName), out var entry) && !IsExpired(entry))
+            {
+                return false;
+            }
+
+            _entries[(userId, actionName)] = new CooldownRegistryEntry(userId, actionName, startedAt);
+            return true;
+        }
+    }
+
+    /// <summary>Lifts a cooldown, unless it was restarted since: then it belongs to a later attempt.</summary>
+    public void RemoveEntryIfStartedAt(ulong userId, string actionName, DateTimeOffset startedAt)
+    {
+        lock (_lock)
+        {
+            if (_entries.TryGetValue((userId, actionName), out var entry) && entry.LastExecuted == startedAt)
+            {
+                _entries.Remove((userId, actionName));
+            }
+        }
+    }
+
     /// <summary>Whether the user may do the action again: they never did, or the cooldown has passed since.</summary>
     public bool IsEntryExpired(ulong userId, string actionName)
     {
