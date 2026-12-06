@@ -126,6 +126,33 @@ public class ConfigurationValidationTests
         Assert.That(Startup.ValidateConfiguration(configuration), Does.Contain("logging.minimum_level"));
     }
 
+    [TestCase(-1)]
+    [TestCase(8)]
+    public void TheBotTrapDeletesUpToAWeekOfMessages(int days)
+    {
+        var configuration = Valid();
+        configuration.BotTrap.DeleteMessageDays = days;
+
+        Assert.That(Startup.ValidateConfiguration(configuration), Does.Contain("bot_trap.delete_message_days"));
+    }
+
+    [TestCase("general")]
+    [TestCase("bot-spam")]
+    public void TheBotTrapCannotBeARegularChannel(string channel)
+    {
+        var configuration = Valid();
+        configuration.Channels.CommandsAllowed = ["bot-spam"];
+        configuration.Channels.BotTrap = channel;
+
+        Assert.That(Startup.ValidateConfiguration(configuration), Does.Contain("channels.bot_trap"));
+    }
+
+    [Test]
+    public void TheBotTrapIsOffByDefault()
+    {
+        Assert.That(new Configuration().Channels.BotTrap, Is.Empty);
+    }
+
     [Test]
     public void EveryProblemIsReportedOnItsOwnLine()
     {

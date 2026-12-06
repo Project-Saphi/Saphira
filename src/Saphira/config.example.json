@@ -12,6 +12,7 @@
     "dm_log": "saphira-dms",
     "submission_feed": "submissions",
     "livestreams": "livestreams",
+    "bot_trap": "bot-trap",
     "commands_allowed": [
       "time-trials",
       "bot-spam"
@@ -31,6 +32,9 @@
   "members": {
     "new_user_period": "12:00:00",
     "milestone_step": 100
+  },
+  "bot_trap": {
+    "delete_message_days": 1
   },
   "commands": {
     "default_cooldown": "00:00:15",

@@ -8,4 +8,6 @@ public record ModerationDecision(MessageAction Action, string? Warning = null, s
     public bool Remove => Action == MessageAction.Remove;
 
     public bool SuppressEmbeds => Action == MessageAction.SuppressEmbeds;
+
+    public bool Ban => Action == MessageAction.Ban;
 }
