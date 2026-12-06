@@ -40,10 +40,8 @@ public class HelpCommand(IServiceProvider serviceProvider, PaginationComponentHa
     [SlashCommand("help", "Receive a DM with all available commands")]
     public async Task HandleCommand()
     {
-        // ephemeral, so the help can fall back to this reply when the DM fails without posting it in the channel
         await DeferAsync(ephemeral: true);
 
-        // each group's commands next to each other
         var commands = CollectCommands()
             .OrderBy(c => Array.IndexOf(Groups, c.Group))
             .ThenBy(c => c.Name)

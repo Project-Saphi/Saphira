@@ -20,7 +20,6 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 [RequireCommandAllowedChannel]
 public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
-    // five rows of two, as the avatar leaves room for two columns
     private const int EntriesPerPage = 10;
     private const string AllCategories = "all";
     private const string ModeSwitcher = "mode";
@@ -74,7 +73,6 @@ public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagination
         TrackCollection? SelectedCollection(IReadOnlyDictionary<string, string?> selections) =>
             collections.FirstOrDefault(c => c.Id.ToString() == selections.GetValueOrDefault(CollectionSwitcher)) ?? initialCollection;
 
-        // "All categories" plus the categories the selected mode is timed in; nothing to pick when it has only one
         List<CardViewOption> CategoryOptions(IReadOnlyDictionary<string, string?> selections)
         {
             var categories = categoriesByMode.GetValueOrDefault(SelectedMode(selections).Id, []);
@@ -103,7 +101,6 @@ public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagination
                 var collectionName = SelectedCollection(page.Selections)?.DisplayName ?? TrackCollection.ToDisplayName("Saphi");
                 var showCategory = page.View is null or AllCategories && categoriesByMode.GetValueOrDefault(gameMode.Id, []).Count > 1;
 
-                // a small card per PB, two side by side next to the avatar
                 var embed = new EmbedBuilder()
                     .WithColor(CardColor.Primary)
                     .WithTitle($"{playerData.Name}'s personal bests")

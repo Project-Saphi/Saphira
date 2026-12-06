@@ -75,7 +75,6 @@ public class SiteRecordsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
         {
             var key = (gameMode.Id, trackCollection?.Id);
 
-            // a failed load is retried when the card comes back to it
             if (!recordSets.TryGetValue(key, out var set) || set.Error != null)
             {
                 var result = await Client.GetSiteRecordsAsync(trackCollection?.Id, gameMode.Id, engineId: engine, countryId: country);

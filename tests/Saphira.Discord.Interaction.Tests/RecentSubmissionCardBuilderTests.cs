@@ -1,5 +1,4 @@
 using Discord;
-using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Saphira.Discord.Interaction.Cronjob;
 using Saphira.Discord.Messaging;

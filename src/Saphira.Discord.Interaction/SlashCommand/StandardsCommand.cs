@@ -73,7 +73,6 @@ public class StandardsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagi
         {
             var key = trackCollection?.Id ?? 0;
 
-            // a failed load is retried when the card comes back to it
             if (!sets.TryGetValue(key, out var set) || set.Error != null)
             {
                 var result = await Client.GetPlayerStandardsAsync(playerData.Id, trackCollection?.Id);
