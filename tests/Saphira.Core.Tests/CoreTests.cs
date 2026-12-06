@@ -24,6 +24,7 @@ public class TwitchTests
 
     [TestCase("https://www.twitch.tv/garma", "garma")]
     [TestCase("https://twitch.tv/garma/videos", "garma")]
+    [TestCase("http://twitch.tv/garma", "garma")]
     [TestCase("https://twitch.tv/", null)]
     [TestCase("", null)]
     public void TheAccountIsTheFirstPathSegment(string url, string? expected)

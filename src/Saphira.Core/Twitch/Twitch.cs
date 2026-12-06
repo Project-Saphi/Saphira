@@ -15,7 +15,8 @@ public class Twitch
     /// <summary>The account in a link like <c>https://twitch.tv/name</c>; null for anything that is no absolute link.</summary>
     public static string? ExtractAccountNameFromStreamUrl(string? streamUrl)
     {
-        if (!Uri.TryCreate(streamUrl, UriKind.Absolute, out var uri))
+        // on Linux a path like "/name" also parses as an absolute (file) uri, so the scheme is checked too
+        if (!Uri.TryCreate(streamUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
         {
             return null;
         }

@@ -16,8 +16,11 @@ namespace Saphira.Discord.Interaction.Cronjob;
 [AutoRegister]
 public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiClient saphiClient, SaphiCatalog catalog, Configuration configuration, IMessageLogger logger, TimeProvider time) : ICronjob
 {
-    /// <summary>How far back each run looks, comfortably more than one interval so nothing slips through.</summary>
-    private const string LookBack = "2m";
+    /// <summary>
+    /// How far back each run looks, comfortably more than one interval so nothing slips through. Runs are skipped
+    /// while a slow one is still posting, so this also has to cover those; what was posted already is told apart by id.
+    /// </summary>
+    private const string LookBack = "10m";
 
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 

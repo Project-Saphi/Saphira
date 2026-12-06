@@ -239,6 +239,30 @@ public class CooldownReservationTests
     }
 
     [Test]
+    public void CleanupDropsReservationsThatWereNeverSettled()
+    {
+        _service.TryStartCooldown("ping", 1, "usage", reservationId: 1);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        _service.TryStartCooldown("ping", 2, "usage", reservationId: 2);
+        _time.Advance(TimeSpan.FromSeconds(6));
+
+        _service.CleanupAllExpiredEntries();
+
+        Assert.That(_service.CountReservations(), Is.EqualTo(1), "only the one whose cooldown has passed is dropped");
+    }
+
+    [Test]
+    public void CleanupDropsReservationsOfARemovedRegistry()
+    {
+        _service.TryStartCooldown("ping", 1, "usage", reservationId: 1);
+        _service.DeleteRegistry("ping");
+
+        _service.CleanupAllExpiredEntries();
+
+        Assert.That(_service.CountReservations(), Is.Zero);
+    }
+
+    [Test]
     public void OnlyOneOfManySimultaneousStartsWins()
     {
         var started = 0;
