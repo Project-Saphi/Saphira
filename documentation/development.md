@@ -502,3 +502,17 @@ Keep code testable along these lines:
 - **Register services in `Startup.BuildServiceProvider`.** `Saphira.Tests` builds the real container from it, without connecting to Discord, and checks that every cronjob, event subscriber, value provider and command module can be created, so a missing registration fails a test instead of the bot. The container also validates itself when it is built.
 
 The emote mappers read `resources/*.json` from the output directory, so a test project that formats emotes copies those files, as `Saphira.Discord.Interaction.Tests` does.
+
+### Coverage
+
+Coverage is collected by [coverlet](https://github.com/coverlet-coverage/coverlet), which every test project references, and merged into one report by [ReportGenerator](https://reportgenerator.io), a local tool:
+
+```bash
+dotnet tool restore                                                          # once, installs ReportGenerator
+dotnet test Saphira.sln --settings coverage.runsettings --results-directory coverage
+dotnet reportgenerator -reports:"coverage/*/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
+```
+
+Open `coverage-report/index.html` for the report, line by line. Delete `coverage/` before a new run, or the old results are merged in as well. Both folders are ignored by git.
+
+`coverage.runsettings` leaves out the thin Discord layer: `Program.cs`, the slash commands (`*Command.cs` in `SlashCommand/`), the event subscribers (`*EventSubscriber.cs`) and the cronjobs (`*Cronjob.cs`). They only hand Discord over to logic that is tested on its own, so keep them thin: logic that grows there isn't counted. To leave out anything else, mark it `[ExcludeFromCodeCoverage]`.
