@@ -32,7 +32,9 @@ public class RequireCooldownExpired(int cooldown) : PreconditionAttribute
             return Task.FromResult(PreconditionResult.FromSuccess());
         }
 
-        if (!cooldownService.CanUseActionAgain(registryName, guildUser.Id, ActionName))
+        // checked and started at once, so parallel runs can't all pass; the interaction handler hands it back
+        // if another precondition then stops the command
+        if (!cooldownService.TryStartCooldown(registryName, guildUser.Id, ActionName, context.Interaction.Id))
         {
             return Task.FromResult(PreconditionResult.FromError("This command is on cooldown. Please wait a bit before using it again."));
         }
