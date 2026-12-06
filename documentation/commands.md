@@ -81,7 +81,7 @@ Most commands accept the same optional filters. Leaving them off uses the same d
 - `collection` - The track collection: Saphi Tracks, Community Tracks or Original Tracks (default: Saphi Tracks). Times are never compared across collections.
 - `track` - Autocomplete lists every track of every collection, e.g. `Drive Thru Danger · Saphi Tracks`.
 
-**Cooldown:** 15 seconds unless stated otherwise (team members exempt).
+**Cooldown:** 15 seconds unless stated otherwise (team members exempt). Cooldowns, page sizes and how long the controls work are defaults that can be changed in the [configuration](./setup.md#configuration).
 
 ### `/leaderboard`
 The leaderboard of one track.
@@ -271,7 +271,7 @@ Race metrics recorded by the Saphi client.
 
 ## 📣 Submission Feed
 
-Saphira posts every new submission to the channel configured as `SubmissionFeedChannel`, checking once a minute. World records get a gold card; other submissions take the colour of the standard they reached. Each post lists the track, mode, category, time, standard reached, character, engine and country one per row beside the player's profile picture (Discord's default avatar if they have none), with the track's banner below and the submission ID and when it was submitted in the footer.
+Saphira posts every new submission to the channel configured as `channels.submission_feed`, checking once a minute by default. World records get a gold card; other submissions take the colour of the standard they reached. Each post lists the track, mode, category, time, standard reached, character, engine and country one per row beside the player's profile picture (Discord's default avatar if they have none), with the track's banner below and the submission ID and when it was submitted in the footer.
 
 ## 👤 Profile Commands
 

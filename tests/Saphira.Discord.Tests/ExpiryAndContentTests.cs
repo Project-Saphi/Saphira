@@ -1,6 +1,7 @@
 using Discord;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using Saphira.Core;
 using Saphira.Core.Logging;
 using Saphira.Discord.Messaging;
 using Saphira.Discord.Pagination.Builder;
@@ -10,18 +11,20 @@ namespace Saphira.Discord.Tests;
 
 public class PaginationExpiryTests
 {
+    private static readonly Configuration Configuration = new() { Pagination = { Timeout = TimeSpan.FromMinutes(3) } };
+
     [Test]
     public async Task ACardsControlsStopWorkingAfterTheTimeout()
     {
         var time = new FakeTimeProvider();
-        var handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, time);
+        var handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, time, Configuration);
 
         var card = await new PaginatedCardBuilder<int>(handler)
             .WithItems([1, 2, 3])
             .WithEmbedRenderer(_ => new EmbedBuilder())
             .BuildAsync();
 
-        time.Advance(PaginationComponentHandler.Timeout - TimeSpan.FromSeconds(1));
+        time.Advance(Configuration.Pagination.Timeout - TimeSpan.FromSeconds(1));
         Assert.That(handler.IsRegistered(card.Id), Is.True);
 
         time.Advance(TimeSpan.FromSeconds(1));
@@ -32,7 +35,7 @@ public class PaginationExpiryTests
     public async Task AnUnregisteredCardStaysGone()
     {
         var time = new FakeTimeProvider();
-        var handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, time);
+        var handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, time, Configuration);
 
         var card = await new PaginatedCardBuilder<int>(handler)
             .WithItems([1])
@@ -40,7 +43,7 @@ public class PaginationExpiryTests
             .BuildAsync();
 
         handler.UnregisterPagination(card.Id);
-        time.Advance(PaginationComponentHandler.Timeout);
+        time.Advance(Configuration.Pagination.Timeout);
 
         Assert.That(handler.IsRegistered(card.Id), Is.False);
     }

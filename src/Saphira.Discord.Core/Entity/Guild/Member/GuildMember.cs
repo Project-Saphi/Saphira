@@ -1,31 +1,30 @@
 using Discord;
-using Saphira.Discord.Core.Entity.Guild.Role;
+using Saphira.Core.Settings;
 
 namespace Saphira.Discord.Core.Entity.Guild.Member;
 
 public class GuildMember
 {
-    /// <summary>How long someone counts as new after joining, which limits what they may post.</summary>
-    public static readonly TimeSpan NewUserPeriod = TimeSpan.FromHours(12);
+    public static bool IsTeamMember(IUser user, RoleSettings roles) => HasRole(user, roles.Team);
 
-    public static bool IsTeamMember(IUser user) => HasRole(user, GuildRole.IsTeamRole);
+    public static bool IsVerified(IUser user, RoleSettings roles) => HasRole(user, roles.Verified);
 
-    public static bool IsVerified(IUser user) => HasRole(user, GuildRole.IsVerifiedRole);
-
-    public static bool HasRole(IUser user, Func<IRole, bool> isRole) =>
-        user is IGuildUser guildUser && GetRoles(guildUser).Any(isRole);
+    /// <summary>Whether the user is a server member with the role of this name; role names are case sensitive.</summary>
+    public static bool HasRole(IUser user, string roleName) =>
+        user is IGuildUser guildUser && GetRoles(guildUser).Any(role => role.Name == roleName);
 
     /// <summary>The member's roles, looked up in their guild by id.</summary>
     public static IEnumerable<IRole> GetRoles(IGuildUser user) =>
         user.RoleIds.Select(user.Guild.GetRole).OfType<IRole>();
 
-    public static bool IsNewUser(IUser user, DateTimeOffset now)
+    /// <summary>Whether the user joined the server less than <paramref name="newUserPeriod"/> ago.</summary>
+    public static bool IsNewUser(IUser user, DateTimeOffset now, TimeSpan newUserPeriod)
     {
         if (user is not IGuildUser { JoinedAt: { } joinedAt })
         {
             return false;
         }
 
-        return now - joinedAt < NewUserPeriod;
+        return now - joinedAt < newUserPeriod;
     }
 }

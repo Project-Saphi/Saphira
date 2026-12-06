@@ -1,5 +1,6 @@
 using Discord;
 using Moq;
+using Saphira.Core;
 using Saphira.Core.Logging;
 using Saphira.Discord.Pagination;
 using Saphira.Discord.Pagination.Builder;
@@ -56,7 +57,7 @@ public class PaginatedCardBuilderTests
     [SetUp]
     public void SetUp()
     {
-        _handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, TimeProvider.System);
+        _handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, TimeProvider.System, new Configuration());
         _rendered = [];
     }
 

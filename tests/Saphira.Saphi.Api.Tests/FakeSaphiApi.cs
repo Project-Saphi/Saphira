@@ -37,7 +37,7 @@ public class FakeSaphiApi
                 return Respond(request);
             });
 
-        var configuration = new Configuration { SaphiApiBaseUrl = BaseUrl, SaphiApiKey = ApiKey };
+        var configuration = new Configuration { SaphiApi = { BaseUrl = BaseUrl, ApiKey = ApiKey } };
 
         Client = new SaphiApiClient(
             new HttpClient(handler.Object),

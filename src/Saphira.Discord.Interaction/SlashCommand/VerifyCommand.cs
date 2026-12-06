@@ -1,8 +1,8 @@
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Saphira.Core;
 using Saphira.Core.Logging;
-using Saphira.Discord.Core.Entity.Guild.Role;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
@@ -13,7 +13,7 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger) : BaseCommand
+public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger, Configuration configuration) : BaseCommand
 {
     public override SlashCommandMetadata GetMetadata()
     {
@@ -29,11 +29,11 @@ public class VerifyCommand(ISaphiApiClient client, IMessageLogger logger) : Base
     {
         await DeferAsync();
 
-        var verifiedRole = Context.Guild.Roles.FirstOrDefault(r => r.Name == GuildRole.VerifiedRole);
+        var verifiedRole = Context.Guild.Roles.FirstOrDefault(r => r.Name == configuration.Roles.Verified);
 
         if (verifiedRole == null)
         {
-            var errorAlert = new ErrorAlertEmbedBuilder($"The {MessageTextFormat.Bold(GuildRole.VerifiedRole)} role does not exist on this server.");
+            var errorAlert = new ErrorAlertEmbedBuilder($"The {MessageTextFormat.Bold(configuration.Roles.Verified)} role does not exist on this server.");
             await FollowupAsync(embed: errorAlert.Build());
             return;
         }

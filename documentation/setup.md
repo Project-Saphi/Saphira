@@ -26,41 +26,62 @@ These settings have to be configured in the Discord [Developer Portal](https://d
 
 ## Configuration
 
-A `config.json` file needs to be created under `src/Saphira` with the following structure:
+A `config.json` file needs to be created under `src/Saphira`. Copy `src/Saphira/config.example.json`, which lists every setting with its default value, and fill in at least the bot token, the server and the Saphi API:
 
 ```json
 {
-  "BotToken": "",
-  "BotOwnerId": 0,
-  "MinimumLogLevel": 3,
-  "GuildId": 0,
-  "MainChannel": "",
-  "DmLogChannel": "",
-  "SubmissionFeedChannel": "",
-  "LivestreamsChannel": "",
-  "CommandsAllowedChannels": [],
-  "MaxAutocompleteSuggestions": 10,
-  "SaphiApiKey": "",
-  "SaphiApiBaseUrl": ""
+  "discord": {
+    "bot_token": "",
+    "bot_owner_id": 0,
+    "guild_id": 0
+  },
+  "channels": {
+    "commands_allowed": ["time-trials", "bot-spam"]
+  },
+  "roles": {
+    "toggleable": ["Saphi Updates", "Server Updates", "WR Feed", "CTE Updates"]
+  },
+  "saphi_api": {
+    "base_url": "",
+    "api_key": ""
+  }
 }
 ```
 
-- `BotToken` is the bot token you can acquire from the Discord Developer Portal
-- `BotOwnerId` is the internal ID of the Discord user who owns Saphira
-- `MinimumLogLevel` is the minimum log level of messages that will be logged (based on Discord.NET's `Discord.LogSeverity` enum)
-- `GuildId` is the internal ID of the server you want to run Saphira on
-- `MainChannel` is the name of the main channel where Saphira will post some messages to (like the member count celebration)
-- `DmLogChannel` is the name of the channel where Saphira will log DMs to
-- `SubmissionFeedChannel` is the name of the channel where Saphira will post the newest submissions to
-- `LivestreamsChannel` is the name of the channel where Saphira will post livestreams and suppress embeds for all messages
-- `CommandsAllowedChannels` is a list of channels where users are allowed to use slash commands (unless they have the `Saphi Team` role)
-- `MaxAutocompleteSuggestions` is the number of suggestions that are shown during command parameter autocompletion (hard-limited by Discord to at most 25)
-- `SaphiApiKey` is an API key to access the leaderboard website API
-- `SaphiApiBaseUrl` is the URL to the leaderboard website API
+Keys are lowercase snake_case. Every setting left out keeps its default, so `config.json` only needs what differs. Lists are the exception: they have no defaults. Durations are written as `hh:mm:ss`, e.g. `"00:00:15"` for 15 seconds. Saphira checks the configuration at startup and names every unknown key and invalid setting, such as `saphi_api.cache_durations.track`, before it stops.
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `discord.bot_token` | | The bot token from the Discord Developer Portal |
+| `discord.bot_owner_id` | `0` | The ID of the Discord user who owns Saphira |
+| `discord.guild_id` | `0` | The ID of the server Saphira runs on |
+| `logging.minimum_level` | `Info` | The least severe messages still logged: `Critical`, `Error`, `Warning`, `Info`, `Verbose` or `Debug` (Discord.NET's `LogSeverity`) |
+| `channels.main` | `general` | Where Saphira celebrates member milestones |
+| `channels.dm_log` | `saphira-dms` | Where Saphira logs the DMs it receives |
+| `channels.submission_feed` | `submissions` | Where Saphira posts the newest submissions |
+| `channels.livestreams` | `livestreams` | Where Saphira posts livestreams and suppresses embeds of all messages |
+| `channels.commands_allowed` | | The channels where members may use commands; the team may use them anywhere |
+| `roles.team` | `Saphi Team` | Members with this role may use team commands, have no cooldowns and are not moderated |
+| `roles.verified` | `Verified` | Given by `/verify` |
+| `roles.streaming` | `Streaming` | Given to members while they stream CTR |
+| `roles.toggleable` | | The roles members may give and take themselves with `/toggle` |
+| `members.new_user_period` | `12:00:00` | How long after joining members count as new; new members that aren't verified may not post media |
+| `members.milestone_step` | `100` | Every member count divisible by this is celebrated |
+| `commands.default_cooldown` | `00:00:15` | The cooldown of commands with a cooldown that don't set their own |
+| `commands.per_command` | | `cooldown` and `entries_per_page` of single commands, by command name, e.g. `"tracks": { "cooldown": "00:00:30" }`. A command keeps the defaults of what it leaves out |
+| `autocomplete.max_suggestions` | `15` | How many suggestions are shown while typing a command option (at most 25) |
+| `pagination.timeout` | `00:10:00` | How long the page buttons of a result keep working |
+| `submission_feed.interval` | `00:01:00` | How often new submissions are posted |
+| `submission_feed.look_back` | `10m` | How far back each run looks, in the Saphi API's format |
+| `submission_feed.max_attempts` | `2` | How often a submission may fail to post before it is skipped |
+| `saphi_api.base_url` | | The URL of the leaderboard website's API; must be `https` |
+| `saphi_api.api_key` | | The key for the leaderboard website's API |
+| `saphi_api.timeout` | `00:00:30` | How long a request may take |
+| `saphi_api.cache_durations` | | How long the API's answers are cached, by kind of data; see `config.example.json` |
 
 ## Roles
 
-Saphira needs a number of different roles to work properly:
+Saphira needs a number of different roles to work properly. These are the default names; they can be changed in the `roles` section of the configuration:
 
 - `Saphi Team` - This role needs to exist on the server and be given to team members or else access to moderator commands is unavailable
 - `Server Updates` - This role can be toggled on by users to receive pings regarding server updates

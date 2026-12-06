@@ -1,24 +1,17 @@
+using Saphira.Core;
 using Saphira.Core.Extensions.DependencyInjection;
-using Saphira.Discord.Core.Entity.Guild.Role;
 
 namespace Saphira.Discord.Core.Interaction.Autocompletion.ValueProvider;
 
+/// <summary>The roles from <c>roles.toggleable</c> in config.json, numbered from 1 in their configured order.</summary>
 [AutoRegister]
-public class ToggleableRoleValueProvider : IValueProvider
+public class ToggleableRoleValueProvider(Configuration configuration) : IValueProvider
 {
-    public static readonly Dictionary<int, string> ToggleableRoles = new()
-    {
-        { 1, GuildRole.SaphiUpdatesRole },
-        { 2, GuildRole.ServerUpdatesRole },
-        { 3, GuildRole.WRFeedRole },
-        { 4, GuildRole.CTEUpdatesRole }
-    };
-
     public Task<List<Value>> GetValuesAsync()
     {
-        var values = ToggleableRoles.Select(kvp => new Value(kvp.Key, kvp.Value)).ToList();
+        var values = configuration.Roles.Toggleable.Select((name, index) => new Value(index + 1, name)).ToList();
         return Task.FromResult(values);
     }
 
-    public static string? GetToggleableRole(int id) => ToggleableRoles.GetValueOrDefault(id);
+    public string? GetToggleableRole(int id) => configuration.Roles.Toggleable.ElementAtOrDefault(id - 1);
 }

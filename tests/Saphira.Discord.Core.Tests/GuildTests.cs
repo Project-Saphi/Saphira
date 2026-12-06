@@ -5,6 +5,7 @@ using Moq;
 using Saphira.Core;
 using Saphira.Core.Logging;
 using Saphira.Core.Security.Cooldown;
+using Saphira.Core.Settings;
 using Saphira.Discord.Core.Entity.Guild;
 using Saphira.Discord.Core.Entity.Guild.Member;
 using Saphira.Discord.Core.Interaction.Precondition;
@@ -53,6 +54,10 @@ public class GuildMemberTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
 
+    private static readonly RoleSettings Roles = new();
+
+    private static readonly TimeSpan NewUserPeriod = TimeSpan.FromHours(12);
+
     [Test]
     public void RolesDecideTeamAndVerified()
     {
@@ -61,17 +66,37 @@ public class GuildMemberTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(GuildMember.IsTeamMember(team), Is.True);
-            Assert.That(GuildMember.IsVerified(team), Is.False);
-            Assert.That(GuildMember.IsVerified(verified), Is.True);
-            Assert.That(GuildMember.IsTeamMember(verified), Is.False);
+            Assert.That(GuildMember.IsTeamMember(team, Roles), Is.True);
+            Assert.That(GuildMember.IsVerified(team, Roles), Is.False);
+            Assert.That(GuildMember.IsVerified(verified, Roles), Is.True);
+            Assert.That(GuildMember.IsTeamMember(verified, Roles), Is.False);
         });
+    }
+
+    [Test]
+    public void TheRoleNamesComeFromTheSettings()
+    {
+        var renamed = new RoleSettings { Team = "Staff", Verified = "Linked" };
+        var member = FakeGuild.Member(roles: ["Staff", "Linked"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(GuildMember.IsTeamMember(member, renamed), Is.True);
+            Assert.That(GuildMember.IsVerified(member, renamed), Is.True);
+            Assert.That(GuildMember.IsTeamMember(member, Roles), Is.False);
+        });
+    }
+
+    [Test]
+    public void RoleNamesAreCaseSensitive()
+    {
+        Assert.That(GuildMember.HasRole(FakeGuild.Member(roles: ["saphi team"]), "Saphi Team"), Is.False);
     }
 
     [Test]
     public void AUserOutsideAGuildHasNoRoles()
     {
-        Assert.That(GuildMember.IsTeamMember(new Mock<IUser>().Object), Is.False);
+        Assert.That(GuildMember.IsTeamMember(new Mock<IUser>().Object, Roles), Is.False);
     }
 
     [Test]
@@ -80,18 +105,18 @@ public class GuildMemberTests
         var user = Mock.Get(FakeGuild.Member(roles: ["Saphi Team"]));
         user.SetupGet(u => u.RoleIds).Returns([999, 100]);
 
-        Assert.That(GuildMember.IsTeamMember(user.Object), Is.True);
+        Assert.That(GuildMember.IsTeamMember(user.Object, Roles), Is.True);
     }
 
     [Test]
-    public void SomeoneIsNewForTwelveHoursAfterJoining()
+    public void SomeoneIsNewForTheConfiguredPeriodAfterJoining()
     {
         Assert.Multiple(() =>
         {
-            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: Now.AddHours(-11)), Now), Is.True);
-            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: Now.AddHours(-12)), Now), Is.False);
-            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: null), Now), Is.False);
-            Assert.That(GuildMember.IsNewUser(new Mock<IUser>().Object, Now), Is.False);
+            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: Now.AddHours(-11)), Now, NewUserPeriod), Is.True);
+            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: Now.AddHours(-12)), Now, NewUserPeriod), Is.False);
+            Assert.That(GuildMember.IsNewUser(FakeGuild.Member(joinedAt: null), Now, NewUserPeriod), Is.False);
+            Assert.That(GuildMember.IsNewUser(new Mock<IUser>().Object, Now, NewUserPeriod), Is.False);
         });
     }
 }
@@ -117,6 +142,7 @@ public class PreconditionTests
     private CooldownService _cooldowns = null!;
     private Mock<IServiceProvider> _services = null!;
     private Mock<ICommandInfo> _command = null!;
+    private Configuration _configuration = null!;
 
     [SetUp]
     public void SetUp()
@@ -125,6 +151,8 @@ public class PreconditionTests
         _cooldowns = new CooldownService(new Mock<IMessageLogger>().Object, _time);
         _services = new Mock<IServiceProvider>();
         _services.Setup(s => s.GetService(typeof(CooldownService))).Returns(_cooldowns);
+        _configuration = new Configuration { Commands = { DefaultCooldown = TimeSpan.FromSeconds(10) } };
+        _services.Setup(s => s.GetService(typeof(Configuration))).Returns(_configuration);
         _command = new Mock<ICommandInfo>();
         _command.SetupGet(c => c.Name).Returns("ping");
     }
@@ -145,7 +173,7 @@ public class PreconditionTests
     }
 
     private Task<PreconditionResult> CheckCooldown(IUser user) =>
-        new RequireCooldownExpired(10).CheckRequirementsAsync(Context(user), _command.Object, _services.Object);
+        new RequireCooldownExpired().CheckRequirementsAsync(Context(user), _command.Object, _services.Object);
 
     [Test]
     public async Task OnlyTeamMembersPassTheTeamCheck()
@@ -173,6 +201,20 @@ public class PreconditionTests
     }
 
     [Test]
+    public async Task ACommandCanHaveItsOwnCooldown()
+    {
+        _configuration.Commands.PerCommand["ping"] = new CommandOptions { Cooldown = TimeSpan.FromSeconds(30) };
+        var user = FakeGuild.Member(id: 7);
+
+        await CheckCooldown(user);
+        _time.Advance(TimeSpan.FromSeconds(11));
+        Assert.That((await CheckCooldown(user)).IsSuccess, Is.False, "the default of 10 seconds does not apply");
+
+        _time.Advance(TimeSpan.FromSeconds(20));
+        Assert.That((await CheckCooldown(user)).IsSuccess, Is.True);
+    }
+
+    [Test]
     public async Task SimultaneousRunsCannotAllPass()
     {
         var user = FakeGuild.Member(id: 7);
@@ -188,7 +230,7 @@ public class PreconditionTests
         var user = FakeGuild.Member(id: 7);
         var context = Context(user, interactionId: 1);
 
-        await new RequireCooldownExpired(10).CheckRequirementsAsync(context, _command.Object, _services.Object);
+        await new RequireCooldownExpired().CheckRequirementsAsync(context, _command.Object, _services.Object);
         _cooldowns.SettleCooldown(1, keep: false);
 
         Assert.That((await CheckCooldown(user)).IsSuccess, Is.True);
@@ -218,7 +260,7 @@ public class PreconditionTests
     [Test]
     public async Task CommandsWorkInAllowedChannelsOrForTheTeam()
     {
-        _services.Setup(s => s.GetService(typeof(Configuration))).Returns(new Configuration { CommandsAllowedChannels = ["bot-commands"] });
+        _services.Setup(s => s.GetService(typeof(Configuration))).Returns(new Configuration { Channels = { CommandsAllowed = ["bot-commands"] } });
         var allowed = new Mock<ITextChannel>();
         allowed.SetupGet(c => c.Name).Returns("bot-commands");
         var general = new Mock<ITextChannel>();

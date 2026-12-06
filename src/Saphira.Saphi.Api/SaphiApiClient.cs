@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Saphira.Core;
 using Saphira.Core.Extensions.Caching;
 using Saphira.Core.Logging;
+using Saphira.Core.Settings;
 using Saphira.Saphi.Api.Json;
 using Saphira.Saphi.Api.Response;
 using Saphira.Saphi.Core.Entity;
@@ -37,6 +38,7 @@ public class SaphiApiClient : ISaphiApiClient
     private readonly IMemoryCache _cache;
     private readonly CacheInvalidationService _cacheInvalidationService;
     private readonly IMessageLogger _logger;
+    private readonly CacheDurationSettings _cacheDurations;
 
     public SaphiApiClient(HttpClient httpClient, Configuration configuration, IMemoryCache cache, CacheInvalidationService cacheInvalidationService, IMessageLogger logger)
     {
@@ -44,18 +46,19 @@ public class SaphiApiClient : ISaphiApiClient
         _cache = cache;
         _cacheInvalidationService = cacheInvalidationService;
         _logger = logger;
+        _cacheDurations = configuration.SaphiApi.CacheDurations;
 
-        if (!string.IsNullOrWhiteSpace(configuration.SaphiApiBaseUrl))
+        if (!string.IsNullOrWhiteSpace(configuration.SaphiApi.BaseUrl))
         {
-            _httpClient.BaseAddress = new Uri(configuration.SaphiApiBaseUrl);
+            _httpClient.BaseAddress = new Uri(configuration.SaphiApi.BaseUrl);
         }
 
-        if (!string.IsNullOrWhiteSpace(configuration.SaphiApiKey))
+        if (!string.IsNullOrWhiteSpace(configuration.SaphiApi.ApiKey))
         {
-            _httpClient.DefaultRequestHeaders.Add("Saphi-Api-Key", configuration.SaphiApiKey);
+            _httpClient.DefaultRequestHeaders.Add("Saphi-Api-Key", configuration.SaphiApi.ApiKey);
         }
 
-        _httpClient.Timeout = TimeSpan.FromSeconds(30);
+        _httpClient.Timeout = configuration.SaphiApi.Timeout;
         _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 
@@ -70,37 +73,37 @@ public class SaphiApiClient : ISaphiApiClient
     }
 
     public Task<SaphiApiResult<SaphiApiResponse<ReferenceData>>> GetReferenceDataAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<ReferenceData>>(SaphiApiEndpoint.ReferenceData, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAsync<SaphiApiResponse<ReferenceData>>(SaphiApiEndpoint.ReferenceData, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<GameMode>>> GetGameModesAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<GameMode>>(SaphiApiEndpoint.GameModes, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAsync<SaphiApiResponse<GameMode>>(SaphiApiEndpoint.GameModes, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<TrackCollection>>> GetTrackCollectionsAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<TrackCollection>>(SaphiApiEndpoint.TrackCollections, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAsync<SaphiApiResponse<TrackCollection>>(SaphiApiEndpoint.TrackCollections, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<TrackType>>> GetTrackTypesAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<TrackType>>(SaphiApiEndpoint.TrackTypes, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAsync<SaphiApiResponse<TrackType>>(SaphiApiEndpoint.TrackTypes, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<Country>>> GetCountriesAsync(bool forceRefresh = false) =>
-        GetAllPagesAsync<Country>(SaphiApiEndpoint.Countries, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAllPagesAsync<Country>(SaphiApiEndpoint.Countries, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<MetricDefinition>>> GetMetricDefinitionsAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<MetricDefinition>>(SaphiApiEndpoint.MetricDefinitions, DefaultCacheDuration.ReferenceData, forceRefresh);
+        GetAsync<SaphiApiResponse<MetricDefinition>>(SaphiApiEndpoint.MetricDefinitions, _cacheDurations.ReferenceData, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<Track>>> GetTracksAsync(bool forceRefresh = false) =>
-        GetAllPagesAsync<Track>(SaphiApiEndpoint.Tracks, DefaultCacheDuration.Track, forceRefresh,
+        GetAllPagesAsync<Track>(SaphiApiEndpoint.Tracks, _cacheDurations.Track, forceRefresh,
             ("include_standards", false),
             ("include_downloads", false),
             ("include_events", false));
 
     public Task<SaphiApiResult<SaphiApiResponse<Track>>> GetTrackAsync(int trackId, bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<Track>>(SaphiApiEndpoint.Track(trackId), DefaultCacheDuration.Track, forceRefresh,
+        GetAsync<SaphiApiResponse<Track>>(SaphiApiEndpoint.Track(trackId), _cacheDurations.Track, forceRefresh,
             ("include_standards", true),
             ("include_downloads", false),
             ("include_events", true));
 
     public Task<SaphiApiResult<SaphiApiResponse<LeaderboardTrack>>> GetLeaderboardTracksAsync(int? collectionId = null, int? gameModeId = null, bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<LeaderboardTrack>>(SaphiApiEndpoint.Leaderboards, DefaultCacheDuration.Track, forceRefresh,
+        GetAsync<SaphiApiResponse<LeaderboardTrack>>(SaphiApiEndpoint.Leaderboards, _cacheDurations.Track, forceRefresh,
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId),
             ("per_page", MaxPerPage));
@@ -112,7 +115,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? page = null,
         int? perPage = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<TrackLeaderboardEntry>>(SaphiApiEndpoint.TrackLeaderboard(trackId), DefaultCacheDuration.Leaderboard, forceRefresh,
+        GetAsync<SaphiApiResponse<TrackLeaderboardEntry>>(SaphiApiEndpoint.TrackLeaderboard(trackId), _cacheDurations.Leaderboard, forceRefresh,
             ("game_mode_id", gameModeId),
             ("category_id", categoryId),
             ("page", page),
@@ -127,7 +130,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? page = null,
         int? perPage = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<PlayerPB>>(SaphiApiEndpoint.Pbs, DefaultCacheDuration.PlayerPB, forceRefresh,
+        GetAsync<SaphiApiResponse<PlayerPB>>(SaphiApiEndpoint.Pbs, _cacheDurations.PlayerPB, forceRefresh,
             ("user_id", userId),
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId),
@@ -143,7 +146,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? gameModeId = null,
         string? categories = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<MatchupResult>>(SaphiApiEndpoint.Matchups, DefaultCacheDuration.Matchup, forceRefresh,
+        GetAsync<SaphiApiResponse<MatchupResult>>(SaphiApiEndpoint.Matchups, _cacheDurations.Matchup, forceRefresh,
             ("player1_id", player1Id),
             ("player2_id", player2Id),
             ("collection_id", collectionId),
@@ -159,7 +162,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? page = null,
         int? perPage = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<Submission>>(SaphiApiEndpoint.Submissions, DefaultCacheDuration.Submission, forceRefresh,
+        GetAsync<SaphiApiResponse<Submission>>(SaphiApiEndpoint.Submissions, _cacheDurations.Submission, forceRefresh,
             ("time_filter", timeFilter),
             ("user_id", userId),
             ("track_id", trackId),
@@ -175,7 +178,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? engineId = null,
         int? countryId = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<SiteRecord>>(SaphiApiEndpoint.SiteRecords, DefaultCacheDuration.SiteRecord, forceRefresh,
+        GetAsync<SaphiApiResponse<SiteRecord>>(SaphiApiEndpoint.SiteRecords, _cacheDurations.SiteRecord, forceRefresh,
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId),
             ("category_id", categoryId),
@@ -187,7 +190,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? gameModeId = null,
         int? categoryId = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<SiteRecordHistoryEntry, SiteRecordHistoryMeta>>(SaphiApiEndpoint.TrackSiteRecords(trackId), DefaultCacheDuration.SiteRecord, forceRefresh,
+        GetAsync<SaphiApiResponse<SiteRecordHistoryEntry, SiteRecordHistoryMeta>>(SaphiApiEndpoint.TrackSiteRecords(trackId), _cacheDurations.SiteRecord, forceRefresh,
             ("game_mode_id", gameModeId),
             ("category_id", categoryId));
 
@@ -197,7 +200,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? page = null,
         int? perPage = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<TimelineEvent>>(SaphiApiEndpoint.Events, DefaultCacheDuration.Event, forceRefresh,
+        GetAsync<SaphiApiResponse<TimelineEvent>>(SaphiApiEndpoint.Events, _cacheDurations.Event, forceRefresh,
             ("track_id", trackId),
             ("name", name),
             ("page", page),
@@ -211,7 +214,7 @@ public class SaphiApiClient : ISaphiApiClient
         bool forceRefresh = false) =>
         GetAsync<SaphiApiResponse<Player>>(
             SaphiApiEndpoint.PlayerSearch,
-            discordId.HasValue ? DefaultCacheDuration.DiscordLink : DefaultCacheDuration.PlayerSearch,
+            discordId.HasValue ? _cacheDurations.DiscordLink : _cacheDurations.PlayerSearch,
             forceRefresh,
             ("id", id),
             ("username", username),
@@ -223,7 +226,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? collectionId = null,
         int? gameModeId = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<UserProfile, ScopedMeta>>(SaphiApiEndpoint.Player(userId), DefaultCacheDuration.UserProfile, forceRefresh,
+        GetAsync<SaphiApiResponse<UserProfile, ScopedMeta>>(SaphiApiEndpoint.Player(userId), _cacheDurations.UserProfile, forceRefresh,
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId));
 
@@ -232,17 +235,17 @@ public class SaphiApiClient : ISaphiApiClient
         int? collectionId = null,
         int? gameModeId = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<PlayerTrackStandards, PlayerStandardsMeta>>(SaphiApiEndpoint.PlayerStandards(userId), DefaultCacheDuration.PlayerStandards, forceRefresh,
+        GetAsync<SaphiApiResponse<PlayerTrackStandards, PlayerStandardsMeta>>(SaphiApiEndpoint.PlayerStandards(userId), _cacheDurations.PlayerStandards, forceRefresh,
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId));
 
     public Task<SaphiApiResult<SaphiApiResponse<PlayerMetric>>> GetPlayerMetricsAsync(int userId, int? trackId = null, int? gameModeId = null, bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<PlayerMetric>>(SaphiApiEndpoint.PlayerMetrics(userId), DefaultCacheDuration.PlayerMetrics, forceRefresh,
+        GetAsync<SaphiApiResponse<PlayerMetric>>(SaphiApiEndpoint.PlayerMetrics(userId), _cacheDurations.PlayerMetrics, forceRefresh,
             ("track_id", trackId),
             ("game_mode_id", gameModeId));
 
     public Task<SaphiApiResult<SaphiApiResponse<PlayerUnlockable>>> GetPlayerUnlockablesAsync(int userId, bool showLocked = false, bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<PlayerUnlockable>>(SaphiApiEndpoint.PlayerUnlockables(userId), DefaultCacheDuration.PlayerUnlockables, forceRefresh,
+        GetAsync<SaphiApiResponse<PlayerUnlockable>>(SaphiApiEndpoint.PlayerUnlockables(userId), _cacheDurations.PlayerUnlockables, forceRefresh,
             ("show_locked", showLocked));
 
     public Task<SaphiApiResult<SaphiApiResponse<RankingEntry, RankingMeta>>> GetRankingsAsync(
@@ -256,7 +259,7 @@ public class SaphiApiClient : ISaphiApiClient
         int? page = null,
         int? perPage = null,
         bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<RankingEntry, RankingMeta>>(SaphiApiEndpoint.Ranking(rankingType.ToPath()), DefaultCacheDuration.Ranking, forceRefresh,
+        GetAsync<SaphiApiResponse<RankingEntry, RankingMeta>>(SaphiApiEndpoint.Ranking(rankingType.ToPath()), _cacheDurations.Ranking, forceRefresh,
             ("type", countries ? "country" : "player"),
             ("collection_id", collectionId),
             ("game_mode_id", gameModeId),

@@ -124,7 +124,7 @@ public class ConsoleMessageLoggerTests
     public void TearDown() => _output.Dispose();
 
     private ConsoleMessageLogger Logger(LogSeverity minimum = LogSeverity.Debug) =>
-        new(new Configuration { MinimumLogLevel = (int) minimum }, _time, _output);
+        new(new Configuration { Logging = { MinimumLevel = minimum } }, _time, _output);
 
     private string[] Lines() => _output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 

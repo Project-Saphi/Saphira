@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -14,12 +15,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class EventsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class EventsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 12;
+    private const string Name = "events";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const int MaxDescriptionLength = 160;
 
     public override SlashCommandMetadata GetMetadata()
@@ -30,7 +34,7 @@ public class EventsCommand(ISaphiApiClient client, SaphiCatalog catalog, Paginat
         );
     }
 
-    [SlashCommand("events", "Browse the timeline of discoveries and track changes")]
+    [SlashCommand(Name, "Browse the timeline of discoveries and track changes")]
     public async Task HandleCommand(
         [Summary(description: "Only events of this track")]
         [Autocomplete(typeof(GenericAutocompleteHandler<TrackValueProvider>))] int? track = null,

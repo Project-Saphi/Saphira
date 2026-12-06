@@ -9,10 +9,10 @@ using Saphira.Discord.Messaging;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class ToggleCommand : BaseCommand
+public class ToggleCommand(ToggleableRoleValueProvider toggleableRoles) : BaseCommand
 {
     public override SlashCommandMetadata GetMetadata()
     {
@@ -30,7 +30,7 @@ public class ToggleCommand : BaseCommand
     {
         await DeferAsync();
 
-        var toggledRole = ToggleableRoleValueProvider.GetToggleableRole(role);
+        var toggledRole = toggleableRoles.GetToggleableRole(role);
 
         if (toggledRole == null)
         {

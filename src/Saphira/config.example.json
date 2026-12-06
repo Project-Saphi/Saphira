@@ -1,17 +1,84 @@
 {
-  "BotToken": "YOUR_BOT_TOKEN_HERE",
-  "BotOwnerId": 0,
-  "MinimumLogLevel": 3,
-  "GuildId": 0,
-  "MainChannel": "general",
-  "DmLogChannel": "saphira-dms",
-  "SubmissionFeedChannel": "submissions",
-  "LivestreamsChannel": "livestreams",
-  "CommandsAllowedChannels": [
-    "time-trials",
-    "bot-spam"
-  ],
-  "MaxAutocompleteSuggestions": 10,
-  "SaphiApiKey": "YOUR_API_KEY_HERE",
-  "SaphiApiBaseUrl": "https://api.example.com/"
+  "discord": {
+    "bot_token": "YOUR_BOT_TOKEN_HERE",
+    "bot_owner_id": 0,
+    "guild_id": 0
+  },
+  "logging": {
+    "minimum_level": "Info"
+  },
+  "channels": {
+    "main": "general",
+    "dm_log": "saphira-dms",
+    "submission_feed": "submissions",
+    "livestreams": "livestreams",
+    "commands_allowed": [
+      "time-trials",
+      "bot-spam"
+    ]
+  },
+  "roles": {
+    "team": "Saphi Team",
+    "verified": "Verified",
+    "streaming": "Streaming",
+    "toggleable": [
+      "Saphi Updates",
+      "Server Updates",
+      "WR Feed",
+      "CTE Updates"
+    ]
+  },
+  "members": {
+    "new_user_period": "12:00:00",
+    "milestone_step": 100
+  },
+  "commands": {
+    "default_cooldown": "00:00:15",
+    "per_command": {
+      "events": { "entries_per_page": 12 },
+      "leaderboard": { "entries_per_page": 40 },
+      "livestreams": { "entries_per_page": 15 },
+      "matchup": { "entries_per_page": 30 },
+      "pbs": { "entries_per_page": 10 },
+      "rankings": { "entries_per_page": 50 },
+      "site-records": { "entries_per_page": 15 },
+      "sr-history": { "entries_per_page": 10 },
+      "standards": { "entries_per_page": 12 },
+      "tracks": { "cooldown": "00:00:30", "entries_per_page": 12 },
+      "unlockables": { "entries_per_page": 30 }
+    }
+  },
+  "autocomplete": {
+    "max_suggestions": 15
+  },
+  "pagination": {
+    "timeout": "00:10:00"
+  },
+  "submission_feed": {
+    "interval": "00:01:00",
+    "look_back": "10m",
+    "max_attempts": 2
+  },
+  "saphi_api": {
+    "base_url": "https://api.example.com/",
+    "api_key": "YOUR_API_KEY_HERE",
+    "timeout": "00:00:30",
+    "cache_durations": {
+      "reference_data": "06:00:00",
+      "track": "01:00:00",
+      "leaderboard": "00:05:00",
+      "matchup": "00:10:00",
+      "player_pb": "00:05:00",
+      "player_search": "00:30:00",
+      "discord_link": "00:01:00",
+      "ranking": "00:15:00",
+      "submission": "00:01:00",
+      "site_record": "00:05:00",
+      "event": "00:30:00",
+      "user_profile": "00:10:00",
+      "player_standards": "00:10:00",
+      "player_metrics": "00:10:00",
+      "player_unlockables": "00:10:00"
+    }
+  }
 }

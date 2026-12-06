@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -16,12 +17,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class StandardsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class StandardsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 12;
+    private const string Name = "standards";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string NoStandard = "➖";
     private const string CollectionSwitcher = "collection";
 
@@ -36,7 +40,7 @@ public class StandardsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagi
         );
     }
 
-    [SlashCommand("standards", "Show which standards a player has reached on each track")]
+    [SlashCommand(Name, "Show which standards a player has reached on each track")]
     public async Task HandleCommand(
         [Summary(description: "The player (default: you)")]
         [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int? player = null,

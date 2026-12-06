@@ -1,4 +1,5 @@
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -13,12 +14,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class UnlockablesCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class UnlockablesCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 30;
+    private const string Name = "unlockables";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string UnlockedView = "unlocked";
     private const string LockedView = "locked";
 
@@ -30,7 +34,7 @@ public class UnlockablesCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
         );
     }
 
-    [SlashCommand("unlockables", "Show the characters, paintjobs and other rewards a player has unlocked")]
+    [SlashCommand(Name, "Show the characters, paintjobs and other rewards a player has unlocked")]
     public async Task HandleCommand(
         [Summary(description: "The player (default: you)")]
         [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int? player = null

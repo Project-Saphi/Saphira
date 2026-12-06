@@ -1,4 +1,5 @@
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -14,12 +15,14 @@ using System.Globalization;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class RankingsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class RankingsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 50;
+    private const string Name = "rankings";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
 
     public enum RankingScope
     {
@@ -62,7 +65,7 @@ public class RankingsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagin
         );
     }
 
-    [SlashCommand("rankings", "View the player or country rankings")]
+    [SlashCommand(Name, "View the player or country rankings")]
     public async Task HandleCommand(
         [Summary(description: "What to rank by (default: Points)")] RankingChoice type = RankingChoice.Points,
         [Summary(description: "Rank players or countries (default: Players)")] RankingScope scope = RankingScope.Players,

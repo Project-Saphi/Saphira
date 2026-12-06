@@ -13,6 +13,7 @@
 - [Pagination](#pagination)
 - [ASCII Tables](#ascii-tables)
 - [Message Content Policies](#message-content-policies)
+- [Settings](#settings)
 - [Tests](#tests)
 
 ## Project Structure
@@ -151,7 +152,7 @@ Instead of binding commands to permissions, I often bind commands to roles. Saph
 
 Most commands I develop are text-based and don't make any sense for non-text channels, such as voice channels or event channels. That's why I added the `RequireTextChannel` precondition, as this allows you to restrict a command to text channels. And since you usually want to restrict commands to certain text channels, there is also the `RequireCommandAllowedChannel` precondition.
 
-The `RequireCooldownExpired` precondition allows you to add a cooldown to commands. It takes a cooldown duration in seconds as a parameter. If the attribute is not present, the cooldown of the command is assumed to be 0. Users with the `Saphi Team` role are exempt from cooldowns.
+The `RequireCooldownExpired` precondition allows you to add a cooldown to commands. The cooldown comes from the configuration: `commands.per_command.<command name>.cooldown`, or `commands.default_cooldown` if the command has none of its own. If the attribute is not present, the command has no cooldown. Users with the `Saphi Team` role are exempt from cooldowns.
 
 ## Autocompletion and ValueProviders
 
@@ -330,7 +331,7 @@ When a command returns a large dataset (such as a leaderboard, lists of tracks, 
 | Class | Description |
 |-------|-------------|
 | `PaginatedCardBuilder<T>` | Builds the first page and registers the pagination; draws every further page on demand |
-| `PaginationComponentHandler` | Singleton that keeps the state of every open pagination and routes clicks to it. States expire after 10 minutes |
+| `PaginationComponentHandler` | Singleton that keeps the state of every open pagination and routes clicks to it. States expire after `pagination.timeout` (10 minutes by default) |
 | `PaginatedCard` | The built first page: `Components` (and `Embed` for embed pages), `TotalItems` and the pagination `Id` |
 | `PageRequest` / `PageResult<T>` | What a fetch callback is asked for (page, page size, switcher selections) and what it returns (items, total) |
 | `PageView<T>` | What a renderer gets: the items of the page, page number, page count, total and selections |
@@ -483,6 +484,34 @@ public class CapsLockPolicy : MessageContentPolicy
 .AddTransient<MessageContentPolicy, CapsLockPolicy>()
 ```
 
+## Settings
+
+Values that someone running Saphira may want to change belong in `config.json`, not in constants. Each section of `config.json` is a class in `Saphira.Core.Settings` and a property of `Configuration`, which can be injected anywhere. Keys are lowercase snake_case: give every property `[ConfigurationKeyName("snake_case_name")]`; a test checks that none is missing.
+
+Use it like this:
+
+```csharp
+public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
+{
+    private const string Name = "tracks";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
+    [SlashCommand(Name, "List the tracks of a collection")]
+    public async Task HandleCommand(/* ... */)
+    {
+        // ...
+    }
+}
+```
+
+- Give every setting a default in its class, so `config.json` only needs what differs. Show the default in `config.example.json` too; a test checks that both agree.
+- Lists can't have defaults. The configuration binder adds the configured items to the default ones instead of replacing them.
+- Check values that would break Saphira in `Startup.ValidateConfiguration`, e.g. a page size of 0. Name the setting by its dotted key, such as `commands.per_command.tracks.entries_per_page`.
+- Settings of a single command go into `commands.per_command` under the command's name; read them with `configuration.Commands.For(Name)`.
+
+Limits set by Discord or the Saphi API, ids and texts stay constants.
+
 ## Tests
 
 Every assembly has a test project of the same name with a `.Tests` suffix under `tests/`, e.g. `tests/Saphira.Saphi.Api.Tests` for `src/Saphira.Saphi.Api`. The tests use [NUnit](https://nunit.org) and mock with [Moq](https://github.com/devlooped/moq).
@@ -494,12 +523,12 @@ dotnet test tests/Saphira.Saphi.Api.Tests        # one assembly
 
 Keep code testable along these lines:
 
-- **Take the clock from `TimeProvider`**, never from `DateTime.Now` or `DateTimeOffset.UtcNow`. It is registered as a singleton; tests pass a `FakeTimeProvider` and move it forward with `Advance`, e.g. to let a cooldown or a card's controls expire.
-- **Work with Discord's interfaces** (`IUser`, `IGuildUser`, `IMessage`, `ITextChannel`, `IPresence`, `IComponentInteraction`) rather than the `Socket…` classes, which can't be created or mocked. Look a member's roles up with `GuildMember.GetRoles`.
-- **Key users by id**, not by object: the same user can arrive as different objects.
-- **Keep decisions apart from Discord calls.** Subscribers and cronjobs only deliver; what to do is decided by a plain class, e.g. the `MessageContentPolicy` classes for moderation, `LivestreamAnnouncement` and `StreamingRoleRule` for streams, `SubmissionFeed` and `RecentSubmissionCardBuilder` for the submission feed.
-- **Mock the Saphi API through `ISaphiApiClient`.** To test `SaphiApiClient` itself, give it an `HttpClient` over a mocked `HttpMessageHandler` (see `FakeSaphiApi`).
-- **Register services in `Startup.BuildServiceProvider`.** `Saphira.Tests` builds the real container from it, without connecting to Discord, and checks that every cronjob, event subscriber, value provider and command module can be created, so a missing registration fails a test instead of the bot. The container also validates itself when it is built.
+- Take the clock from `TimeProvider`, never from `DateTime.Now` or `DateTimeOffset.UtcNow`. It is registered as a singleton; tests pass a `FakeTimeProvider` and move it forward with `Advance`, e.g. to let a cooldown or a card's controls expire.
+- Work with Discord's interfaces (`IUser`, `IGuildUser`, `IMessage`, `ITextChannel`, `IPresence`, `IComponentInteraction`) rather than the `Socket…` classes, which can't be created or mocked. Look a member's roles up with `GuildMember.GetRoles`.
+- Key users by id, not by object: the same user can arrive as different objects.
+- Keep decisions apart from Discord calls. Subscribers and cronjobs only deliver; what to do is decided by a plain class, e.g. the `MessageContentPolicy` classes for moderation, `LivestreamAnnouncement` and `StreamingRoleRule` for streams, `SubmissionFeed` and `RecentSubmissionCardBuilder` for the submission feed.
+- Mock the Saphi API through `ISaphiApiClient`. To test `SaphiApiClient` itself, give it an `HttpClient` over a mocked `HttpMessageHandler` (see `FakeSaphiApi`).
+- Register services in `Startup.BuildServiceProvider`. `Saphira.Tests` builds the real container from it, without connecting to Discord, and checks that every cronjob, event subscriber, value provider and command module can be created, so a missing registration fails a test instead of the bot. The container also validates itself when it is built.
 
 The emote mappers read `resources/*.json` from the output directory, so a test project that formats emotes copies those files, as `Saphira.Discord.Interaction.Tests` does.
 

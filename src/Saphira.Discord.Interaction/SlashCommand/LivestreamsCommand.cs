@@ -1,6 +1,7 @@
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Saphira.Core;
 using Saphira.Discord.Core.Entity.Guild;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
@@ -13,9 +14,11 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class LivestreamsCommand(PaginationComponentHandler paginationComponentHandler) : BaseCommand
+public class LivestreamsCommand(PaginationComponentHandler paginationComponentHandler, Configuration configuration) : BaseCommand
 {
-    public readonly int EntriesPerPage = 15;
+    private const string Name = "livestreams";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
 
     public override SlashCommandMetadata GetMetadata()
     {
@@ -26,7 +29,7 @@ public class LivestreamsCommand(PaginationComponentHandler paginationComponentHa
     }
 
     [CommandContextType(InteractionContextType.Guild)]
-    [SlashCommand("livestreams", "List all CTR livestreams from server members")]
+    [SlashCommand(Name, "List all CTR livestreams from server members")]
     public async Task HandleCommand()
     {
         await DeferAsync();

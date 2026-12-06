@@ -277,8 +277,8 @@ public class AutocompleteTests
 
     [TestCase(10, 10)]
     [TestCase(25, 25)]
-    [TestCase(0, 15)]
-    [TestCase(26, 15)]
+    [TestCase(0, 1)]
+    [TestCase(26, 25)]
     public void TheSuggestionCountStaysWithinDiscordsLimit(int configured, int used)
     {
         Assert.That(GenericAutocompleteHandler<IValueProvider>.SuggestionCount(configured), Is.EqualTo(used));

@@ -5,7 +5,6 @@ using Saphira.Core.Event;
 using Saphira.Core.Extensions.DependencyInjection;
 using Saphira.Core.Logging;
 using Saphira.Core.Twitch;
-using Saphira.Discord.Core.Entity.Guild.Role;
 using Saphira.Discord.Livestream;
 
 namespace Saphira.Discord.Event;
@@ -51,17 +50,17 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
 
     private async Task AnnounceAsync(SocketGuildUser guildUser, StreamingGame stream)
     {
-        var channel = guildUser.Guild.Channels.FirstOrDefault(c => c.Name == configuration.LivestreamsChannel);
+        var channel = guildUser.Guild.Channels.FirstOrDefault(c => c.Name == configuration.Channels.Livestreams);
 
         if (channel == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"No channel {configuration.LivestreamsChannel} exists. Unable to post new livestreams.");
+            logger.Log(LogSeverity.Error, "Saphira", $"No channel {configuration.Channels.Livestreams} exists. Unable to post new livestreams.");
             return;
         }
 
         if (channel is not ITextChannel livestreamsChannel)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.LivestreamsChannel} is not a text channel. Unable to post new livestreams.");
+            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.Channels.Livestreams} is not a text channel. Unable to post new livestreams.");
             return;
         }
 
@@ -83,11 +82,11 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
 
     private async Task UpdateStreamingRoleAsync(SocketGuildUser guildUser, IPresence presence)
     {
-        var streamingRole = guildUser.Guild.Roles.FirstOrDefault(GuildRole.IsStreamingRole);
+        var streamingRole = guildUser.Guild.Roles.FirstOrDefault(r => r.Name == configuration.Roles.Streaming);
 
         if (streamingRole == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"The role '{GuildRole.StreamingRole}' does not exist. Unable to assign to users who are streaming.");
+            logger.Log(LogSeverity.Error, "Saphira", $"The role '{configuration.Roles.Streaming}' does not exist. Unable to assign to users who are streaming.");
             return;
         }
 

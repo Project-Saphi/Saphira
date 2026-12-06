@@ -28,7 +28,7 @@ public class JoinedGuildEventSubscriber(DiscordSocketClient client, Configuratio
 
     private async Task HandleGuildJoinedAsync(SocketGuild guild)
     {
-        var mainChannel = guild.Channels.FirstOrDefault(channel => channel.Name == configuration.MainChannel);
+        var mainChannel = guild.Channels.FirstOrDefault(channel => channel.Name == configuration.Channels.Main);
 
         if (mainChannel is not SocketTextChannel textChannel)
         {

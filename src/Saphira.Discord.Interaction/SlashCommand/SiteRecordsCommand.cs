@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -15,13 +16,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class SiteRecordsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class SiteRecordsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    // five rows of three
-    private const int EntriesPerPage = 15;
+    private const string Name = "site-records";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string AllCategories = "all";
     private const string ModeSwitcher = "mode";
     private const string CollectionSwitcher = "collection";
@@ -37,7 +40,7 @@ public class SiteRecordsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
         );
     }
 
-    [SlashCommand("site-records", "Get the current site records (world records)")]
+    [SlashCommand(Name, "Get the current site records (world records)")]
     public async Task HandleCommand(
         [Summary(description: "Game mode (default: Time Trial)")]
         [Autocomplete(typeof(GenericAutocompleteHandler<GameModeValueProvider>))] int? mode = null,

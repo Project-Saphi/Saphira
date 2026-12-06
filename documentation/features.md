@@ -37,8 +37,8 @@ When sending a message in any text channel that contains a Discord invite link, 
 
 ## Restricted Content for new Members
 
-New members, who have been on the server for less than 12 hours, cannot send any message that contains a link, an attachment, an image or a video. The only exception is when the sender has the `Saphi Team` or the `Verified` role or when the sender is a Discord bot.
+New members, who have been on the server for less than 12 hours (configurable), cannot send any message that contains a link, an attachment, an image or a video. The only exception is when the sender has the `Saphi Team` or the `Verified` role or when the sender is a Discord bot.
 
 ## Member Count Celebration
 
-Every 100 members Saphira will post a message in the main channel to celebrate the current member count. The main channel can be configured in the [bot configuration](./setup.md).
+Every 100 members Saphira will post a message in the main channel to celebrate the current member count. The main channel and the step can be configured in the [bot configuration](./setup.md).

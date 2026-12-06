@@ -1,4 +1,5 @@
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -15,12 +16,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 40;
+    private const string Name = "leaderboard";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string ModeSwitcher = "mode";
 
     public override SlashCommandMetadata GetMetadata()
@@ -31,7 +35,7 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
         );
     }
 
-    [SlashCommand("leaderboard", "Show the leaderboard of a track")]
+    [SlashCommand(Name, "Show the leaderboard of a track")]
     public async Task HandleCommand(
         [Summary(description: "The track")]
         [Autocomplete(typeof(GenericAutocompleteHandler<TrackValueProvider>))] int track,
