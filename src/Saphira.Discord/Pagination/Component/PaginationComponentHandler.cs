@@ -1,5 +1,4 @@
 using Discord;
-using Discord.WebSocket;
 using Saphira.Core.Logging;
 using System.Collections.Concurrent;
 
@@ -53,21 +52,21 @@ public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time
     /// <summary>Whether the card's controls still work, i.e. it was registered and has not expired.</summary>
     public bool IsRegistered(Guid paginationId) => _paginationStates.ContainsKey(paginationId);
 
-    public Task HandlePreviousPage(Guid paginationId, SocketMessageComponent component) =>
+    public Task HandlePreviousPage(Guid paginationId, IComponentInteraction component) =>
         HandleAsync(paginationId, component, state => (state.Pagination.GetPreviousPage(), state.Selections));
 
-    public Task HandleNextPage(Guid paginationId, SocketMessageComponent component) =>
+    public Task HandleNextPage(Guid paginationId, IComponentInteraction component) =>
         HandleAsync(paginationId, component, state => (state.Pagination.GetNextPage(), state.Selections));
 
     /// <summary>Switching starts over at the start page.</summary>
-    public Task HandleSwitch(Guid paginationId, SocketMessageComponent component, string switcherKey, string value) =>
+    public Task HandleSwitch(Guid paginationId, IComponentInteraction component, string switcherKey, string value) =>
         HandleAsync(paginationId, component, state =>
         {
             var selections = new Dictionary<string, string?>(state.Selections) { [switcherKey] = value };
             return (StartPage, selections);
         });
 
-    private async Task HandleAsync(Guid paginationId, SocketMessageComponent component, Func<PaginationState, (int Page, IReadOnlyDictionary<string, string?> Selections)> target)
+    private async Task HandleAsync(Guid paginationId, IComponentInteraction component, Func<PaginationState, (int Page, IReadOnlyDictionary<string, string?> Selections)> target)
     {
         if (!_paginationStates.TryGetValue(paginationId, out var state))
         {

@@ -1,4 +1,4 @@
-using Discord.WebSocket;
+using Discord;
 
 namespace Saphira.Discord.Pagination;
 
@@ -10,6 +10,6 @@ namespace Saphira.Discord.Pagination;
 public record PaginationState(
     Pagination Pagination,
     IReadOnlyDictionary<string, string?> Selections,
-    Func<SocketMessageComponent, int, IReadOnlyDictionary<string, string?>, Task<(Pagination Pagination, IReadOnlyDictionary<string, string?> Selections)>> RenderCallback,
-    Func<SocketMessageComponent, Task<PaginationFilterResult>>? Filter = null
+    Func<IComponentInteraction, int, IReadOnlyDictionary<string, string?>, Task<(Pagination Pagination, IReadOnlyDictionary<string, string?> Selections)>> RenderCallback,
+    Func<IComponentInteraction, Task<PaginationFilterResult>>? Filter = null
 );

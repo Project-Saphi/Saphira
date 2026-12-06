@@ -33,44 +33,48 @@ public class InteractionHandler(IServiceProvider serviceProvider)
         _interactionService.InteractionExecuted += HandleInteractionExecuted;
     }
 
-    private async Task HandleInteractionExecuted(ICommandInfo commandInfo, IInteractionContext context, IResult result)
+    /// <summary>Settles the cooldown and, when the command failed, logs why and tells the user.</summary>
+    public async Task HandleInteractionExecuted(ICommandInfo commandInfo, IInteractionContext context, IResult result)
     {
         // a cooldown started by RequireCooldownExpired counts once the command ran, even if it then failed;
         // when another precondition stopped it, the user gets the cooldown back
         _cooldownService.SettleCooldown(context.Interaction.Id, keep: result.Error != InteractionCommandError.UnmetPrecondition);
 
-        if (!result.IsSuccess)
+        if (result.IsSuccess)
         {
-            var errorMessage = result.Error switch
-            {
-                InteractionCommandError.UnmetPrecondition => result.ErrorReason,
-                InteractionCommandError.UnknownCommand => "Unknown command.",
-                InteractionCommandError.BadArgs => "Invalid arguments provided.",
-                InteractionCommandError.Exception => $"Command exception: {result.ErrorReason}",
-                InteractionCommandError.Unsuccessful => "Command could not be executed.",
-                _ => "An unknown error occurred."
-            };
+            return;
+        }
 
-            // If a Precondition is not met we show the error to the user
-            var userErrorMessage = "An error occurred while handling this interaction. See console log for more information.";
+        _logger.Log(LogSeverity.Warning, "Saphira", $"Command '{commandInfo.Name}' failed: {DescribeError(result)}");
 
-            if (result.Error == InteractionCommandError.UnmetPrecondition)
-            {
-                userErrorMessage = result.ErrorReason;
-            }
-
-            _logger.Log(LogSeverity.Warning, "Saphira", $"Command '{commandInfo.Name}' failed: {errorMessage}");
-
-            try
-            {
-                await InteractionResponder.RespondAsync(context.Interaction, userErrorMessage);
-            }
-            catch (Exception ex)
-            {
-                _logger.Log(LogSeverity.Error, "Saphira", $"Failed to send error response: {ex.Message}");
-            }
+        try
+        {
+            await InteractionResponder.RespondAsync(context.Interaction, UserMessage(result));
+        }
+        catch (Exception ex)
+        {
+            _logger.Log(LogSeverity.Error, "Saphira", $"Failed to send error response: {ex.Message}");
         }
     }
+
+    /// <summary>Why a command failed, for the log.</summary>
+    public static string DescribeError(IResult result) => result.Error switch
+    {
+        InteractionCommandError.UnmetPrecondition => result.ErrorReason,
+        InteractionCommandError.UnknownCommand => "Unknown command.",
+        InteractionCommandError.BadArgs => "Invalid arguments provided.",
+        InteractionCommandError.Exception => $"Command exception: {result.ErrorReason}",
+        InteractionCommandError.Unsuccessful => "Command could not be executed.",
+        _ => "An unknown error occurred."
+    };
+
+    /// <summary>
+    /// What the user is told. Only an unmet precondition is explained, e.g. a cooldown; anything else is the bot's
+    /// fault and only described in the log.
+    /// </summary>
+    public static string UserMessage(IResult result) => result.Error == InteractionCommandError.UnmetPrecondition
+        ? result.ErrorReason
+        : "An error occurred while handling this interaction. See console log for more information.";
 
     private async Task LogAsync(LogMessage log)
     {

@@ -1,10 +1,10 @@
+using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Saphira.Discord.Pagination.Component;
 
 namespace Saphira.Discord.Pagination;
 
-public class PaginationInteraction(PaginationComponentHandler paginationComponentHandler) : InteractionModuleBase<SocketInteractionContext>
+public class PaginationInteraction(PaginationComponentHandler paginationComponentHandler) : InteractionModuleBase<IInteractionContext>
 {
     [ComponentInteraction($"{PaginationComponentHandler.PreviousPrefix}*")]
     public async Task HandlePreviousPage(string paginationId)
@@ -15,7 +15,7 @@ public class PaginationInteraction(PaginationComponentHandler paginationComponen
             return;
         }
 
-        await paginationComponentHandler.HandlePreviousPage(guid, (SocketMessageComponent) Context.Interaction);
+        await paginationComponentHandler.HandlePreviousPage(guid, (IComponentInteraction) Context.Interaction);
     }
 
     [ComponentInteraction($"{PaginationComponentHandler.NextPrefix}*")]
@@ -27,7 +27,7 @@ public class PaginationInteraction(PaginationComponentHandler paginationComponen
             return;
         }
 
-        await paginationComponentHandler.HandleNextPage(guid, (SocketMessageComponent) Context.Interaction);
+        await paginationComponentHandler.HandleNextPage(guid, (IComponentInteraction) Context.Interaction);
     }
 
     /// <summary>A switcher: the dropdown carries the switcher, the option chosen comes as its value.</summary>
@@ -40,6 +40,6 @@ public class PaginationInteraction(PaginationComponentHandler paginationComponen
             return;
         }
 
-        await paginationComponentHandler.HandleSwitch(guid, (SocketMessageComponent) Context.Interaction, switcherKey, selectedValues[0]);
+        await paginationComponentHandler.HandleSwitch(guid, (IComponentInteraction) Context.Interaction, switcherKey, selectedValues[0]);
     }
 }

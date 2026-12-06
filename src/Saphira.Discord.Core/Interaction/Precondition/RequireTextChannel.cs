@@ -1,6 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 
 namespace Saphira.Discord.Core.Interaction.Precondition;
 
@@ -13,7 +12,7 @@ public class RequireTextChannel : PreconditionAttribute
         IServiceProvider services
         )
     {
-        if (context.Channel is SocketTextChannel)
+        if (context.Channel is ITextChannel)
         {
             return Task.FromResult(PreconditionResult.FromSuccess());
         }

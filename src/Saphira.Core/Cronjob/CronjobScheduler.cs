@@ -3,28 +3,27 @@ using Saphira.Core.Logging;
 
 namespace Saphira.Core.Cronjob;
 
-public class CronjobScheduler(IMessageLogger logger)
+/// <summary>
+/// Runs each registered cronjob on a timer: first after its start delay, then every interval. A failing run is
+/// logged and does not stop the next one.
+/// </summary>
+public class CronjobScheduler(IMessageLogger logger, TimeProvider time) : IDisposable
 {
     private readonly List<ICronjob> _cronjobs = [];
-    private readonly List<Timer> _timers = [];
+    private readonly List<ITimer> _timers = [];
+
+    public IReadOnlyList<ICronjob> Cronjobs => _cronjobs;
 
     public void RegisterCronjob(ICronjob cronjob)
     {
-        if (_cronjobs.Contains(cronjob))
+        if (!_cronjobs.Contains(cronjob))
         {
-            return;
+            _cronjobs.Add(cronjob);
         }
-
-        _cronjobs.Add(cronjob);
     }
 
     public void UnregisterCronjob(ICronjob cronjob)
     {
-        if (!_cronjobs.Contains(cronjob))
-        {
-            return; 
-        }
-
         _cronjobs.Remove(cronjob);
     }
 
@@ -32,8 +31,8 @@ public class CronjobScheduler(IMessageLogger logger)
     {
         foreach (var cronjob in _cronjobs)
         {
-            var timer = new Timer(
-                state => ExecuteCronjob(cronjob),
+            var timer = time.CreateTimer(
+                _ => _ = ExecuteCronjobAsync(cronjob),
                 null,
                 cronjob.GetStartDelay(),
                 cronjob.GetInterval());
@@ -43,20 +42,18 @@ public class CronjobScheduler(IMessageLogger logger)
         }
     }
 
-    private void ExecuteCronjob(ICronjob cronjob)
+    /// <summary>Runs a cronjob once. It never throws: a failure is logged.</summary>
+    public async Task ExecuteCronjobAsync(ICronjob cronjob)
     {
-        _ = Task.Run(async () =>
+        try
         {
-            try
-            {
-                logger.Log(LogSeverity.Verbose, "Saphira", $"Executing cronjob {cronjob} ...");
-                await cronjob.ExecuteAsync();
-            }
-            catch (Exception ex)
-            {
-                logger.Log(LogSeverity.Error, "Saphira", $"Cronjob {cronjob} failed: {ex.Message}");
-            }
-        });
+            logger.Log(LogSeverity.Verbose, "Saphira", $"Executing cronjob {cronjob} ...");
+            await Task.Run(cronjob.ExecuteAsync);
+        }
+        catch (Exception ex)
+        {
+            logger.Log(LogSeverity.Error, "Saphira", $"Cronjob {cronjob} failed: {ex.Message}", ex);
+        }
     }
 
     public void Dispose()
@@ -65,5 +62,8 @@ public class CronjobScheduler(IMessageLogger logger)
         {
             timer.Dispose();
         }
+
+        _timers.Clear();
+        GC.SuppressFinalize(this);
     }
 }
