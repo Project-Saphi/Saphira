@@ -39,3 +39,6 @@ artifacts/
 .claude
 src/Saphira/config.json
 src/Saphira.Discord.Interaction/SlashCommand/TestCommand.cs
+# Code coverage
+coverage/
+coverage-report/
