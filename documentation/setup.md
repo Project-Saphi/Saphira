@@ -68,6 +68,7 @@ Saphira needs a number of different roles to work properly:
 - `Streaming` - This role is assigned to players who are streaming Crash Team Racing and have their Discord presence set to `Streaming`
 - `Verified` - This role is for verified users so that channel visibility can be restricted to users with that role
 - `WR Feed` - This role can be toggled on by users to receive pings when new world records are posted in the submission feed
+- `CTE Updates` - This role can be toggled on by users to receive pings regarding Crash Team Editor updates
 
 ## Permissions
 

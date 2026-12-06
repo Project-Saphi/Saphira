@@ -21,7 +21,7 @@ The log message contains the content of the message and the user information (su
 
 ## Submission Feed
 
-Every minute, Saphira will automatically post the newest submissions to a dedicated channel. In cases of new world records, Saphira will ping the `WR Feed` role.
+Every minute, Saphira will automatically post the newest submissions to a dedicated channel (`SubmissionFeedChannel`). Each submission is a card with the track, mode, category, time, standard reached, character, engine and country, the player's profile picture (or a default avatar in a colour picked by their player ID) and the track's banner, with the submission ID and when it was submitted in the footer. World records get a gold card, other submissions take the colour of the standard they reached. In cases of new world records, Saphira will ping the `WR Feed` role.
 
 ## Livestreams
 
