@@ -53,7 +53,7 @@ public class InteractionHandlerTests
     private static IResult Failed(InteractionCommandError error, string reason = "boom") => ExecuteResult.FromError(error, reason);
 
     /// <summary>Runs the handler for a command that started a cooldown; returns the interaction to look at.</summary>
-    private async Task<Mock<IDiscordInteraction>> Handle(IResult result, Mock<IDiscordInteraction>? interaction = null)
+    private async Task<Mock<IDiscordInteraction>> Handle(IResult result, Mock<IDiscordInteraction>? interaction = null, bool commandFound = true)
     {
         interaction ??= new Mock<IDiscordInteraction>();
         interaction.SetupGet(i => i.Id).Returns(_interactionId);
@@ -64,7 +64,7 @@ public class InteractionHandlerTests
         var command = new Mock<ICommandInfo>();
         command.SetupGet(c => c.Name).Returns("ping");
 
-        await _handler.HandleInteractionExecuted(command.Object, context.Object, result);
+        await _handler.HandleInteractionExecuted(commandFound ? command.Object : null!, context.Object, result);
         return interaction;
     }
 
@@ -117,6 +117,46 @@ public class InteractionHandlerTests
             Assert.That(OnCooldown(), Is.True);
         });
         _logger.Verify(l => l.Log(LogSeverity.Warning, "Saphira", "Command 'ping' failed: Command exception: NullReferenceException", It.IsAny<Exception?>()));
+    }
+
+    [TestCase(InteractionCommandError.BadArgs)]
+    [TestCase(InteractionCommandError.ConvertFailed)]
+    [TestCase(InteractionCommandError.ParseFailed)]
+    [TestCase(InteractionCommandError.UnknownCommand)]
+    public async Task ACommandThatNeverRanGivesTheCooldownBack(InteractionCommandError error)
+    {
+        var interaction = await Handle(Failed(error));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sent(interaction, "RespondAsync").Single().Text, Does.StartWith("An error occurred"));
+            Assert.That(OnCooldown(), Is.False, "the user can retry right away");
+        });
+    }
+
+    [Test]
+    public async Task AnInteractionWithoutACommandIsStillAnswered()
+    {
+        var interaction = await Handle(Failed(InteractionCommandError.UnknownCommand, "Unknown command"), commandFound: false);
+
+        Assert.That(Sent(interaction, "RespondAsync"), Has.Count.EqualTo(1));
+        _logger.Verify(l => l.Log(LogSeverity.Warning, "Saphira", "Command 'unknown' failed: Unknown command.", It.IsAny<Exception?>()));
+    }
+
+    [TestCase(InteractionCommandError.Exception, ExpectedResult = true)]
+    [TestCase(InteractionCommandError.Unsuccessful, ExpectedResult = true)]
+    [TestCase(InteractionCommandError.UnmetPrecondition, ExpectedResult = false)]
+    [TestCase(InteractionCommandError.BadArgs, ExpectedResult = false)]
+    [TestCase(InteractionCommandError.ConvertFailed, ExpectedResult = false)]
+    [TestCase(InteractionCommandError.ParseFailed, ExpectedResult = false)]
+    [TestCase(InteractionCommandError.UnknownCommand, ExpectedResult = false)]
+    public bool OnlyACommandWhoseCodeRanCounts(InteractionCommandError error) =>
+        InteractionHandler.CommandRan(Failed(error));
+
+    [Test]
+    public void ASuccessfulCommandRan()
+    {
+        Assert.That(InteractionHandler.CommandRan(Success()), Is.True);
     }
 
     [Test]

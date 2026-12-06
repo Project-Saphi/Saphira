@@ -75,7 +75,7 @@ public class PresenceUpdatedEventSubscriber(DiscordSocketClient client, Configur
             return;
         }
 
-        var attachment = new FileAttachment(preview, "thumbnail.jpg");
+        using var attachment = new FileAttachment(preview, "thumbnail.jpg");
         embed.WithThumbnailUrl($"attachment://{attachment.FileName}");
 
         await livestreamsChannel.SendFileAsync(attachment, embed: embed.Build());

@@ -121,7 +121,21 @@ public class CooldownService(IMessageLogger logger, TimeProvider time)
             registry.CleanupExpiredEntries();
             logger.Log(LogSeverity.Verbose, "Saphira", $"Current size of registry '{name}': {registry.CountEntries()}");
         }
+
+        foreach (var (id, reservation) in _reservations)
+        {
+            if (!_registries.TryGetValue(reservation.RegistryName, out var registry) ||
+                time.GetUtcNow() - reservation.StartedAt > registry.Cooldown)
+            {
+                _reservations.TryRemove(id, out _);
+            }
+        }
+
+        logger.Log(LogSeverity.Verbose, "Saphira", $"Open cooldown reservations: {CountReservations()}");
     }
+
+    /// <summary>How many started cooldowns are still waiting to be kept or handed back.</summary>
+    public int CountReservations() => _reservations.Count;
 
     private CooldownRegistry GetRegistry(string registryName) =>
         _registries.TryGetValue(registryName, out var registry)

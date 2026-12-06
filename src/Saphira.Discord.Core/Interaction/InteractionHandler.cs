@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Saphira.Core;
 using Saphira.Core.Logging;
 using Saphira.Core.Security.Cooldown;
-using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Core.Interaction.TypeConverter;
 
 namespace Saphira.Discord.Core.Interaction;
@@ -36,16 +35,14 @@ public class InteractionHandler(IServiceProvider serviceProvider)
     /// <summary>Settles the cooldown and, when the command failed, logs why and tells the user.</summary>
     public async Task HandleInteractionExecuted(ICommandInfo commandInfo, IInteractionContext context, IResult result)
     {
-        // a cooldown started by RequireCooldownExpired counts once the command ran, even if it then failed;
-        // when another precondition stopped it, the user gets the cooldown back
-        _cooldownService.SettleCooldown(context.Interaction.Id, keep: result.Error != InteractionCommandError.UnmetPrecondition);
+        _cooldownService.SettleCooldown(context.Interaction.Id, keep: CommandRan(result));
 
         if (result.IsSuccess)
         {
             return;
         }
 
-        _logger.Log(LogSeverity.Warning, "Saphira", $"Command '{commandInfo.Name}' failed: {DescribeError(result)}");
+        _logger.Log(LogSeverity.Warning, "Saphira", $"Command '{commandInfo?.Name ?? "unknown"}' failed: {DescribeError(result)}");
 
         try
         {
@@ -56,6 +53,10 @@ public class InteractionHandler(IServiceProvider serviceProvider)
             _logger.Log(LogSeverity.Error, "Saphira", $"Failed to send error response: {ex.Message}");
         }
     }
+
+    /// <summary>Whether the command's code was run: it succeeded, threw, or reported failure itself.</summary>
+    public static bool CommandRan(IResult result) =>
+        result.IsSuccess || result.Error is InteractionCommandError.Exception or InteractionCommandError.Unsuccessful;
 
     /// <summary>Why a command failed, for the log.</summary>
     public static string DescribeError(IResult result) => result.Error switch
