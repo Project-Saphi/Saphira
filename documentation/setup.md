@@ -60,11 +60,13 @@ Keys are lowercase snake_case. Every setting left out keeps its default, so `con
 | `channels.dm_log` | `saphira-dms` | Where Saphira logs the DMs it receives |
 | `channels.submission_feed` | `submissions` | Where Saphira posts the newest submissions |
 | `channels.livestreams` | `livestreams` | Where Saphira posts livestreams and suppresses embeds of all messages |
+| `channels.bot_trap` | | Anyone but the team who posts here is banned (see [Bot Trap](./features.md#bot-trap)); empty turns the trap off |
 | `channels.commands_allowed` | | The channels where members may use commands; the team may use them anywhere |
 | `roles.team` | `Saphi Team` | Members with this role may use team commands, have no cooldowns and are not moderated |
 | `roles.verified` | `Verified` | Given by `/verify` |
 | `roles.streaming` | `Streaming` | Given to members while they stream CTR |
 | `roles.toggleable` | | The roles members may give and take themselves with `/toggle` |
+| `bot_trap.delete_message_days` | `1` | How many days of messages the bot trap deletes with a ban, from 0 to 7 |
 | `members.new_user_period` | `12:00:00` | How long after joining members count as new; new members that aren't verified may not post media |
 | `members.milestone_step` | `100` | Every member count divisible by this is celebrated |
 | `commands.default_cooldown` | `00:00:15` | The cooldown of commands with a cooldown that don't set their own |
@@ -95,7 +97,8 @@ Saphira needs a number of different roles to work properly. These are the defaul
 
 Saphira requires the following Discord bot permissions to function properly:
 
-- **Manage Messages** - Required for the `/purge` command to delete messages
+- **Manage Messages** - Required for the `/purge` command and the message policies to delete messages
+- **Ban Members** - Required for the [bot trap](./features.md#bot-trap). Saphira's role must be above the roles of the members it should ban
 - **Manage Roles** - Required for the `/verify` and `/toggle` commands to assign roles to users
 - **Add Reactions** - Required for the `/react` command to add reactions to messages
 - **Send Messages** - Required for posting messages via `/post` command and general bot responses

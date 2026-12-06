@@ -459,6 +459,7 @@ What members may post in server channels is decided by `MessageContentPolicy` su
 | `PolicyVerdict.Allow` | Nothing happens |
 | `PolicyVerdict.SuppressEmbeds` | The message stays, its embeds are hidden |
 | `PolicyVerdict.Remove(warning)` | The message is deleted and the warning posted in its place |
+| `PolicyVerdict.Ban(announcement)` | The author is banned by `BotTrap`, which deletes their recent messages and posts the announcement |
 
 `MessageModerator` asks every policy and acts on the strictest verdict. Between equally strict verdicts, the policy registered first wins. Bots and team members are exempt from every policy, and direct messages aren't moderated.
 
@@ -467,6 +468,7 @@ What members may post in server channels is decided by `MessageContentPolicy` su
 | `InviteLinkPolicy` | No Discord invite links |
 | `NewMemberMediaPolicy` | Unverified members can't post links, attachments or embeds during their first 12 hours |
 | `LivestreamEmbedPolicy` | Embeds are suppressed in the livestreams channel |
+| `BotTrapPolicy` | Whoever posts in the bot trap channel is banned |
 
 To add a rule, write a policy and register it in `Startup.cs` after the others, in the order it should be asked:
 

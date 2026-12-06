@@ -183,6 +183,21 @@ public static class Startup
             yield return $"saphi_api.timeout must not be longer than {maxHttpTimeout}.";
         }
 
+        if (configuration.BotTrap.DeleteMessageDays is < 0 or > 7)
+        {
+            yield return "bot_trap.delete_message_days must be between 0 and 7.";
+        }
+
+        // members who post in a regular channel must never be banned by mistake
+        var botTrap = configuration.Channels.BotTrap;
+        var regularChannels = names.Where(n => n.Key.StartsWith("channels.")).Select(n => n.Value)
+            .Concat(configuration.Channels.CommandsAllowed);
+
+        if (!string.IsNullOrWhiteSpace(botTrap) && regularChannels.Contains(botTrap, StringComparer.OrdinalIgnoreCase))
+        {
+            yield return $"channels.bot_trap must not be a channel Saphira uses otherwise, '{botTrap}' is.";
+        }
+
         if (configuration.Members.NewUserPeriod < TimeSpan.Zero)
         {
             yield return "members.new_user_period must not be negative.";
@@ -237,6 +252,7 @@ public static class Startup
             .AddSingleton<PaginationComponentHandler>()
             .AddSingleton<CooldownService>()
             .AddSingleton<Application>()
+            .AddSingleton<BotTrap>()
             .AddTransient<GuildManager>()
             .AddTransient<InviteLinkDetector>()
             .AddTransient<RestrictedContentDetector>()
@@ -244,6 +260,7 @@ public static class Startup
             .AddTransient<MessageContentPolicy, InviteLinkPolicy>()
             .AddTransient<MessageContentPolicy, NewMemberMediaPolicy>()
             .AddTransient<MessageContentPolicy, LivestreamEmbedPolicy>()
+            .AddTransient<MessageContentPolicy, BotTrapPolicy>()
             .AddTransient<TwitchClient>()
             .AddHttpClient()
             .AddMemoryCache()

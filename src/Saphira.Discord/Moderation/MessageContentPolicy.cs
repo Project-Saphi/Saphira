@@ -7,16 +7,20 @@ public enum MessageAction
 {
     Allow,
     SuppressEmbeds,
-    Remove
+    Remove,
+    Ban
 }
 
-/// <summary>A policy's verdict on a message; a removal carries the warning posted in its place.</summary>
+/// <summary>A policy's verdict on a message; a removal or ban carries the warning posted in its place.</summary>
 public record PolicyVerdict(MessageAction Action, string? Warning = null)
 {
     public static readonly PolicyVerdict Allow = new(MessageAction.Allow);
     public static readonly PolicyVerdict SuppressEmbeds = new(MessageAction.SuppressEmbeds);
 
     public static PolicyVerdict Remove(string warning) => new(MessageAction.Remove, warning);
+
+    /// <summary>Bans the author, which also deletes their recent messages.</summary>
+    public static PolicyVerdict Ban(string announcement) => new(MessageAction.Ban, announcement);
 }
 
 /// <summary>

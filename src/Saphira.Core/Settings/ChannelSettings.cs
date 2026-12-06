@@ -19,6 +19,13 @@ public class ChannelSettings
     [ConfigurationKeyName("livestreams")]
     public string Livestreams { get; set; } = "livestreams";
 
+    /// <summary>
+    /// Anyone but the team who posts here is banned, since spam bots tend to post in every channel. Empty turns the
+    /// trap off.
+    /// </summary>
+    [ConfigurationKeyName("bot_trap")]
+    public string BotTrap { get; set; } = "";
+
     /// <summary>Where members may use commands; the team may use them anywhere.</summary>
     [ConfigurationKeyName("commands_allowed")]
     public List<string> CommandsAllowed { get; set; } = [];

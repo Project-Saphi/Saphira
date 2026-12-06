@@ -15,6 +15,7 @@ public class MessageReceivedEventSubscriber(
     DiscordSocketClient client,
     Configuration configuration,
     MessageModerator moderator,
+    BotTrap botTrap,
     IMessageLogger logger
     ) : IEventSubscriber
 {
@@ -48,6 +49,12 @@ public class MessageReceivedEventSubscriber(
 
     private async Task ModerateAsync(IMessage message, ModerationDecision decision)
     {
+        if (decision.Ban && message.Channel is ITextChannel channel)
+        {
+            await botTrap.BanAsync(message, channel, decision.Warning!);
+            return;
+        }
+
         if (decision.SuppressEmbeds && message is IUserMessage userMessage)
         {
             await userMessage.ModifyAsync(m => m.Flags = MessageFlags.SuppressEmbeds);

@@ -25,6 +25,7 @@ public static class FakeDiscord
         user.SetupGet(u => u.IsBot).Returns(isBot);
         user.SetupGet(u => u.Mention).Returns($"<@{id}>");
         user.SetupGet(u => u.GlobalName).Returns($"user{id}");
+        user.SetupGet(u => u.Username).Returns($"user{id}");
         user.SetupGet(u => u.Guild).Returns(guild.Object);
         user.SetupGet(u => u.RoleIds).Returns(roleIds);
         user.SetupGet(u => u.JoinedAt).Returns(joinedAt);

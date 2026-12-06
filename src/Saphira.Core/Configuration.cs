@@ -24,6 +24,9 @@ public class Configuration
     [ConfigurationKeyName("members")]
     public MemberSettings Members { get; set; } = new();
 
+    [ConfigurationKeyName("bot_trap")]
+    public BotTrapSettings BotTrap { get; set; } = new();
+
     [ConfigurationKeyName("commands")]
     public CommandSettings Commands { get; set; } = new();
 

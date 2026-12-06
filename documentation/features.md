@@ -11,6 +11,7 @@ Saphira has a bunch of built-in features that cannot be directly controlled via 
 - [Livestreams](#livestreams)
 - [Invite Link Blocker](#invite-link-blocker)
 - [Restricted Content for new Members](#restricted-content-for-new-members)
+- [Bot Trap](#bot-trap)
 - [Member Count Celebration](#member-count-celebration)
 
 ## DM Logging
@@ -38,6 +39,12 @@ When sending a message in any text channel that contains a Discord invite link, 
 ## Restricted Content for new Members
 
 New members, who have been on the server for less than 12 hours (configurable), cannot send any message that contains a link, an attachment, an image or a video. The only exception is when the sender has the `Saphi Team` or the `Verified` role or when the sender is a Discord bot.
+
+## Bot Trap
+
+Spam bots tend to post in every channel they can see. Saphira can turn one channel into a trap: anyone who posts there is banned, and the ban deletes their messages from the last day across the server. Saphira then announces the ban in the trap channel. Bots and members with the `Saphi Team` role are exempt, so the team can leave a message there warning members not to post. Threads in the trap channel are part of the trap; a thread elsewhere is not, whatever its title.
+
+The trap is off until a channel is set as `channels.bot_trap` in the [bot configuration](./setup.md). It can't be a channel Saphira uses for anything else. How many days of messages the ban deletes is set with `bot_trap.delete_message_days`.
 
 ## Member Count Celebration
 
