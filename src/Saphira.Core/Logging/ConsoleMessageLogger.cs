@@ -2,7 +2,7 @@ using Discord;
 
 namespace Saphira.Core.Logging;
 
-public class ConsoleMessageLogger(Configuration configuration) : IMessageLogger
+public class ConsoleMessageLogger(Configuration configuration, TimeProvider time) : IMessageLogger
 {
     public void Log(LogSeverity severity, string source, string message, Exception? exception = null)
     {
@@ -14,7 +14,7 @@ public class ConsoleMessageLogger(Configuration configuration) : IMessageLogger
         var originalColor = Console.ForegroundColor;
         Console.ForegroundColor = GetLogColor(severity);
 
-        var timestamp = DateTime.Now.ToString("HH:mm:ss");
+        var timestamp = time.GetLocalNow().ToString("HH:mm:ss");
         Console.WriteLine($"[{timestamp}] [{source}] {message}");
 
         if (exception != null)

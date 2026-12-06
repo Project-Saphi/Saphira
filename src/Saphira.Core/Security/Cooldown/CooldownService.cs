@@ -1,12 +1,12 @@
 ﻿using Discord;
-using Discord.WebSocket;
 using Saphira.Core.Logging;
+using System.Collections.Concurrent;
 
 namespace Saphira.Core.Security.Cooldown;
 
-public class CooldownService(IMessageLogger logger)
+public class CooldownService(IMessageLogger logger, TimeProvider time)
 {
-    private readonly Dictionary<string, CooldownRegistry> _registries = [];
+    private readonly ConcurrentDictionary<string, CooldownRegistry> _registries = [];
 
     public string CreateCooldownRegistryName(string commandName)
     {
@@ -15,69 +15,79 @@ public class CooldownService(IMessageLogger logger)
 
     public void AddRegistry(string registryName, TimeSpan cooldown, bool clearIfExists = false)
     {
-        if (_registries.ContainsKey(registryName) && !clearIfExists)
-        {
-            throw new ArgumentException($"The cooldown registry '{registryName}' already exists.");
-        }
-
         if (cooldown == TimeSpan.Zero)
         {
             throw new ArgumentException("The cooldown cannot be zero.");
         }
 
-        _registries[registryName] = new CooldownRegistry(cooldown);
+        var registry = new CooldownRegistry(cooldown, time);
+
+        if (clearIfExists)
+        {
+            _registries[registryName] = registry;
+        }
+        else if (!_registries.TryAdd(registryName, registry))
+        {
+            throw new ArgumentException($"The cooldown registry '{registryName}' already exists.");
+        }
+
         logger.Log(LogSeverity.Verbose, "Saphira", $"Added new cooldown registry '{registryName}' with cooldown of {cooldown.TotalSeconds} seconds");
+    }
+
+    /// <summary>Adds the registry unless it exists, e.g. on every run of a command that has a cooldown.</summary>
+    public void EnsureRegistry(string registryName, TimeSpan cooldown)
+    {
+        if (_registries.ContainsKey(registryName))
+        {
+            return;
+        }
+
+        try
+        {
+            AddRegistry(registryName, cooldown);
+        }
+        catch (ArgumentException) when (_registries.ContainsKey(registryName))
+        {
+            // added concurrently, which is just as good
+        }
     }
 
     public void DeleteRegistry(string registryName)
     {
-        if (!_registries.ContainsKey(registryName))
+        if (!_registries.TryRemove(registryName, out _))
         {
             throw new ArgumentException($"No cooldown registry '{registryName}' exists.");
         }
 
-        _registries.Remove(registryName);
         logger.Log(LogSeverity.Verbose, "Saphira", $"Removed cooldown registry '{registryName}'");
     }
 
-    public void AddActionCooldown(string registryName, SocketGuildUser guildUser, string actionName, bool overrideIfExists = false)
+    public void AddActionCooldown(string registryName, ulong userId, string actionName, bool overrideIfExists = false)
     {
-        if (!_registries.TryGetValue(registryName, out CooldownRegistry? value))
-        {
-            throw new ArgumentException($"No cooldown registry '{registryName}' exists.");
-        }
-
-        value.AddEntry(guildUser, actionName, overrideIfExists);
-        logger.Log(LogSeverity.Verbose, "Saphira", $"Added new cooldown for user {guildUser.GlobalName} ({guildUser.Id}) for action '{actionName}' to registry '{registryName}'");
+        GetRegistry(registryName).AddEntry(userId, actionName, overrideIfExists);
+        logger.Log(LogSeverity.Verbose, "Saphira", $"Added new cooldown for user {userId} for action '{actionName}' to registry '{registryName}'");
     }
 
-    public bool CanUseActionAgain(string registryName, SocketGuildUser guildUser, string actionName)
+    public bool CanUseActionAgain(string registryName, ulong userId, string actionName) =>
+        GetRegistry(registryName).IsEntryExpired(userId, actionName);
+
+    public void RemoveActionCooldown(string registryName, ulong userId, string actionName)
     {
-        if (!_registries.TryGetValue(registryName, out CooldownRegistry? value))
-        {
-            throw new ArgumentException($"No cooldown registry '{registryName}' exists.");
-        }
-
-        return value.IsEntryExpired(guildUser, actionName);
-    }
-
-    public void RemoveActionCooldown(string registryName, SocketGuildUser guildUser, string actionName)
-    {
-        if (!_registries.TryGetValue(registryName, out CooldownRegistry? value))
-        {
-            throw new ArgumentException($"No cooldown registry '{registryName}' exists.");
-        }
-
-        value.RemoveEntry(guildUser, actionName);
-        logger.Log(LogSeverity.Verbose, "Saphira", $"Removed cooldown for user {guildUser.GlobalName} ({guildUser.Id}) for action '{actionName}' from registry '{registryName}'");
+        GetRegistry(registryName).RemoveEntry(userId, actionName);
+        logger.Log(LogSeverity.Verbose, "Saphira", $"Removed cooldown for user {userId} for action '{actionName}' from registry '{registryName}'");
     }
 
     public void CleanupAllExpiredEntries()
     {
-        foreach (var key in _registries.Keys)
+        foreach (var (name, registry) in _registries)
         {
-            _registries[key].CleanupExpiredEntries();
-            logger.Log(LogSeverity.Verbose, "Saphira", $"Current size of registry '{key}': {_registries[key].CountEntries()}");
+            registry.CleanupExpiredEntries();
+            logger.Log(LogSeverity.Verbose, "Saphira", $"Current size of registry '{name}': {registry.CountEntries()}");
         }
     }
+
+    private CooldownRegistry GetRegistry(string registryName) =>
+        _registries.TryGetValue(registryName, out var registry)
+            ? registry
+            : throw new ArgumentException($"No cooldown registry '{registryName}' exists.");
 }

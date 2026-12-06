@@ -11,7 +11,7 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
 [RequireTeamMemberRole]
-public class PurgeCommand(IMessageLogger logger) : BaseCommand
+public class PurgeCommand(IMessageLogger logger, TimeProvider time) : BaseCommand
 {
     public override SlashCommandMetadata GetMetadata()
     {
@@ -39,7 +39,7 @@ public class PurgeCommand(IMessageLogger logger) : BaseCommand
 
         // Discord only allows mass deleting messages that are less than 14 days old because ... Discord
         // There is also a limitation that you cannot delete more than 500 messages at once but that's more than we need lmao
-        var messagesToDelete = messages.Where(m => (DateTimeOffset.UtcNow - m.Timestamp).TotalDays < 14).ToList();
+        var messagesToDelete = messages.Where(m => (time.GetUtcNow() - m.Timestamp).TotalDays < 14).ToList();
 
         if (messagesToDelete.Count == 0)
         {

@@ -8,7 +8,7 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class PingCommand(Application application) : BaseCommand
+public class PingCommand(Application application, TimeProvider time) : BaseCommand
 {
     public override SlashCommandMetadata GetMetadata()
     {
@@ -22,7 +22,7 @@ public class PingCommand(Application application) : BaseCommand
 
         var latency = Context.Client.Latency;
 
-        var uptime = DateTime.UtcNow - application.StartTime;
+        var uptime = time.GetUtcNow() - application.StartTime;
         var uptimeString = $"{uptime.Days}d {uptime.Hours}h {uptime.Minutes}m {uptime.Seconds}s";
 
         var ping = new[]

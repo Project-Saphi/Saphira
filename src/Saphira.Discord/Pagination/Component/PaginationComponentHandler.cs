@@ -5,7 +5,7 @@ using System.Collections.Concurrent;
 
 namespace Saphira.Discord.Pagination.Component;
 
-public class PaginationComponentHandler(IMessageLogger logger)
+public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time)
 {
     public const string PreviousPrefix = "pagination:prev:";
     public const string NextPrefix = "pagination:next:";
@@ -17,7 +17,8 @@ public class PaginationComponentHandler(IMessageLogger logger)
 
     private readonly ConcurrentDictionary<Guid, PaginationState> _paginationStates = [];
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _cleanupTokens = [];
-    private readonly TimeSpan _timeout = TimeSpan.FromMinutes(10);
+    /// <summary>How long a card's controls keep working after it was sent.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     public void RegisterPagination(Guid paginationId, PaginationState state)
     {
@@ -29,7 +30,7 @@ public class PaginationComponentHandler(IMessageLogger logger)
         var cts = new CancellationTokenSource();
         _cleanupTokens[paginationId] = cts;
 
-        _ = Task.Delay(_timeout, cts.Token).ContinueWith(t =>
+        _ = Task.Delay(Timeout, time, cts.Token).ContinueWith(t =>
         {
             if (!t.IsCanceled)
             {
@@ -48,6 +49,9 @@ public class PaginationComponentHandler(IMessageLogger logger)
             cts.Dispose();
         }
     }
+
+    /// <summary>Whether the card's controls still work, i.e. it was registered and has not expired.</summary>
+    public bool IsRegistered(Guid paginationId) => _paginationStates.ContainsKey(paginationId);
 
     public Task HandlePreviousPage(Guid paginationId, SocketMessageComponent component) =>
         HandleAsync(paginationId, component, state => (state.Pagination.GetPreviousPage(), state.Selections));

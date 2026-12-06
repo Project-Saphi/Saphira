@@ -1,6 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Saphira.Core;
 using Saphira.Discord.Core.Entity.Guild.Member;
@@ -16,12 +15,12 @@ public class RequireCommandAllowedChannel : PreconditionAttribute
         IServiceProvider services
         )
     {
-        if (context.Channel is not SocketTextChannel textChannel)
+        if (context.Channel is not ITextChannel textChannel)
         {
             return Task.FromResult(PreconditionResult.FromError("The channel does not exist."));
         }
 
-        if (context.User is not SocketUser user)
+        if (context.User is not { } user)
         {
             return Task.FromResult(PreconditionResult.FromError("The user does not exist."));
         }

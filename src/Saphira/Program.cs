@@ -104,6 +104,7 @@ public class Program
             .AddSingleton(discordSocketClient)
             .AddSingleton(interactionService)
             .AddSingleton(botConfiguration)
+            .AddSingleton(TimeProvider.System)
             .AddSingleton<CacheInvalidationService>()
             .AddSingleton<ISaphiApiClient, SaphiApiClient>()
             .AddSingleton<SaphiCatalog>()

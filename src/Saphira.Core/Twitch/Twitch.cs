@@ -12,14 +12,14 @@ public class Twitch
         return $"https://static-cdn.jtvnw.net/previews-ttv/live_user_{accountName}-1920x1080.jpg";
     }
 
-    public static string? ExtractAccountNameFromStreamUrl(string streamUrl)
+    /// <summary>The account in a link like <c>https://twitch.tv/name</c>; null for anything that is no absolute link.</summary>
+    public static string? ExtractAccountNameFromStreamUrl(string? streamUrl)
     {
-        if (string.IsNullOrEmpty(streamUrl))
+        if (!Uri.TryCreate(streamUrl, UriKind.Absolute, out var uri))
         {
             return null;
         }
 
-        var uri = new Uri(streamUrl);
         var pathSegments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         return pathSegments.Length > 0 ? pathSegments[0] : null;

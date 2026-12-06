@@ -8,7 +8,7 @@ using Saphira.Core.Logging;
 namespace Saphira.Discord.Event;
 
 [AutoRegister]
-public class ReadyEventSubscriber(Application application, DiscordSocketClient client, IMessageLogger logger) : IEventSubscriber
+public class ReadyEventSubscriber(Application application, DiscordSocketClient client, IMessageLogger logger, TimeProvider time) : IEventSubscriber
 {
     private bool _isRegistered = false;
 
@@ -30,7 +30,7 @@ public class ReadyEventSubscriber(Application application, DiscordSocketClient c
 
     private async Task HandleReadyAsync()
     {
-        application.StartTime = DateTime.UtcNow;
+        application.StartTime = time.GetUtcNow();
 
         logger.Log(LogSeverity.Info, "Saphira", "Connection to Discord established");
         logger.Log(LogSeverity.Info, "Saphira", "Saphira started successfully");

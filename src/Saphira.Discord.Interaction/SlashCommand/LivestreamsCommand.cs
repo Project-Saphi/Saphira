@@ -31,7 +31,7 @@ public class LivestreamsCommand(PaginationComponentHandler paginationComponentHa
     {
         await DeferAsync();
 
-        var activities = GuildManager.FindCTRStreamActivities(Context.Guild);
+        var activities = GuildManager.FindCTRStreamActivities(Context.Guild.Users);
         var streams = activities
             .Where(a => a.Activity is StreamingGame)
             .Select(a => (a.User, Stream: (StreamingGame)a.Activity))
@@ -43,7 +43,7 @@ public class LivestreamsCommand(PaginationComponentHandler paginationComponentHa
             return;
         }
 
-        var card = await new PaginatedCardBuilder<(SocketGuildUser User, StreamingGame Stream)>(paginationComponentHandler)
+        var card = await new PaginatedCardBuilder<(IGuildUser User, StreamingGame Stream)>(paginationComponentHandler)
             .WithPageSize(EntriesPerPage)
             .WithItems(streams)
             .WithRenderer(page => Card.Create(new Color(0x9146FF))
