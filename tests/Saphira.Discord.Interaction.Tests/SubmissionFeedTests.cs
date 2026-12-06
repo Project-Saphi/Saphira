@@ -1,14 +1,6 @@
-using Discord;
 using Microsoft.Extensions.Time.Testing;
-using Moq;
 using Saphira.Discord.Interaction.Cronjob;
-using Saphira.Discord.Messaging;
-using Saphira.Saphi.Api;
-using Saphira.Saphi.Api.Response;
 using Saphira.Saphi.Core.Entity.Leaderboard;
-using Saphira.Saphi.Core.Entity.Reference;
-using Saphira.Saphi.Core.Entity.Track;
-using Saphira.Saphi.Core.Entity.User;
 
 namespace Saphira.Discord.Interaction.Tests;
 

@@ -63,7 +63,6 @@ public class AchievementsCommand(ISaphiApiClient client, SaphiCatalog catalog, P
             .Select(c => new CardViewOption(c.Id.ToString(), c.DisplayName, Emote: SaphiIcons.Collection(c)))
             .ToList();
 
-        // each switch loads the stats of the chosen mode and collection; the API client caches them
         async Task<PageResult<StatsPage>> FetchAsync(PageRequest request)
         {
             var modeId = int.TryParse(request.View, out var m) ? m : initialMode.Id;
@@ -80,7 +79,6 @@ public class AchievementsCommand(ISaphiApiClient client, SaphiCatalog catalog, P
             return new PageResult<StatsPage>([new StatsPage(profile, gameMode, collectionName, error)], 1);
         }
 
-        // one page whose content the switchers change; anyone may switch them, as the message is public
         var card = await new PaginatedCardBuilder<StatsPage>(paginationComponentHandler)
             .WithFetch(FetchAsync)
             .WithViews("Game mode", modeOptions, initialMode.Id.ToString())
@@ -151,7 +149,6 @@ public class AchievementsCommand(ISaphiApiClient client, SaphiCatalog catalog, P
             Stat("Engine", FormatMostPlayed(stats.MostPlayedEngine, item => SaphiFormat.Join(SaphiFormat.Engine(item.Name), item.Name)))
         };
 
-        // two rows of two columns, with an invisible full-width field between them as an empty line
         return new EmbedBuilder()
             .WithColor(CardColor.Primary)
             .WithTitle(profile.Name)

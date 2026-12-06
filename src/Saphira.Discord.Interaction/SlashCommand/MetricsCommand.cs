@@ -232,7 +232,6 @@ public class MetricsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagina
         {
             var definition = FindDefinition(group.First(), definitions);
 
-            // a best lap only means something on its own track
             if (definition.Key.StartsWith("best_lap", StringComparison.Ordinal))
             {
                 continue;

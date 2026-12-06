@@ -20,7 +20,6 @@ namespace Saphira.Discord.Interaction.SlashCommand;
 [RequireCommandAllowedChannel]
 public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
 {
-    // 50 rows with flags and standard emotes can pass the card's text budget, which would hide the rest of the page
     private const int EntriesPerPage = 40;
     private const string ModeSwitcher = "mode";
 
@@ -59,7 +58,6 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
             return;
         }
 
-        // every ranked mode the track can be played in, each with the categories it is timed in
         var modes = (await Catalog.GetRankedGameModesAsync()).Where(m => m.IsPlayableOn(trackData.TypeId)).ToList();
         var categoriesByMode = new Dictionary<int, List<Category>>();
 
@@ -102,7 +100,6 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
                 var result = await Client.GetTrackLeaderboardAsync(trackData.Id, selectedMode.Id, categoryId, request.Page, request.PageSize);
                 fetchError = result.Success ? null : result.ErrorMessage;
 
-                // thumbnail and player count come from the board listing of the selected mode
                 if (!listings.ContainsKey(selectedMode.Id))
                 {
                     listings[selectedMode.Id] = await Catalog.GetLeaderboardTrackAsync(trackData, selectedMode);
@@ -119,7 +116,6 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
 
                 var categoryId = int.TryParse(page.View, out var id) ? id : (int?)null;
 
-                // the track's name links to its page; what is being browsed is one fact per line beside the thumbnail
                 var details = new List<string>
                 {
                     byline,
@@ -147,7 +143,6 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
 
                 var budget = Card.DefaultListBudget;
 
-                // a divider wherever the standard changes; the board is ordered by time, so each tier is one block
                 foreach (var tier in SplitByStandard(page.Items))
                 {
                     if (budget < Card.DefaultListBudget)
@@ -155,7 +150,6 @@ public class LeaderboardCommand(ISaphiApiClient client, SaphiCatalog catalog, Pa
                         container.WithDivider();
                     }
 
-                    // [rank] [flag] [player] — [time] [standard]
                     var lines = tier.Select(entry =>
                         $"{SaphiFormat.Join(SaphiFormat.Rank(entry.Rank), SaphiFormat.Player(entry.Name, entry.CountryName))} — " +
                         SaphiFormat.Join(SaphiFormat.Score(entry, selectedMode), SaphiFormat.Standard(entry.StandardId, entry.StandardName))).ToList();

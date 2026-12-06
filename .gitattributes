@@ -1,0 +1,21 @@
+# Normalize all text files to LF in the repository and in the working copy
+* text=auto eol=lf
+
+# Visual Studio expects CRLF in solution files
+*.sln text eol=crlf
+
+# Windows scripts need CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.dll binary
+*.exe binary
+*.zip binary

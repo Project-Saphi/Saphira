@@ -89,7 +89,6 @@ public class MatchupCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagina
 
         var collectionData = await Catalog.GetCollectionAsync(collection);
 
-        // grouped by who won the track, closest battles first within each group
         List<MatchupComparison> ComparisonsFor(string? view) => [.. matchup.Comparisons
             .Where(c => !int.TryParse(view, out var categoryId) || c.CategoryId == categoryId)
             .OrderBy(c => c.Winner == 0 ? 3 : c.Winner)

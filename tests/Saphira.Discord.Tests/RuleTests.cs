@@ -1,10 +1,7 @@
 using Discord;
-using Microsoft.Extensions.Time.Testing;
 using Moq;
-using Saphira.Core;
 using Saphira.Discord.Event;
 using Saphira.Discord.Livestream;
-using Saphira.Discord.Messaging;
 using Saphira.Discord.Moderation;
 
 namespace Saphira.Discord.Tests;

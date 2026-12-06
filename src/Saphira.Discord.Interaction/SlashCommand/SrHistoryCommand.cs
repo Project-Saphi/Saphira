@@ -90,7 +90,6 @@ public class SrHistoryCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagi
 
         async Task<History> LoadAsync(GameMode selectedMode, string? view)
         {
-            // a failed load is retried when the card comes back to it
             if (!histories.TryGetValue((selectedMode.Id, view), out var history) || history.Error != null)
             {
                 history = await LoadHistoryAsync(trackData.Id, selectedMode, int.TryParse(view, out var id) ? id : null);
