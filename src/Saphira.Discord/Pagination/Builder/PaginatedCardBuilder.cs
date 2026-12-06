@@ -1,5 +1,4 @@
 using Discord;
-using Discord.WebSocket;
 using Saphira.Discord.Messaging;
 using Saphira.Discord.Pagination.Component;
 
@@ -18,7 +17,7 @@ public class PaginatedCardBuilder<T>(PaginationComponentHandler paginationCompon
     private Func<PageView<T>, ContainerBuilder>? _render;
     private Func<PageView<T>, EmbedBuilder>? _renderEmbed;
     private readonly List<CardSwitcher> _switchers = [];
-    private Func<SocketMessageComponent, Task<PaginationFilterResult>>? _filter;
+    private Func<IComponentInteraction, Task<PaginationFilterResult>>? _filter;
 
     public PaginatedCardBuilder<T> WithPageSize(int pageSize)
     {
@@ -94,7 +93,7 @@ public class PaginatedCardBuilder<T>(PaginationComponentHandler paginationCompon
         return this;
     }
 
-    public PaginatedCardBuilder<T> WithFilter(Func<SocketMessageComponent, Task<PaginationFilterResult>> filter)
+    public PaginatedCardBuilder<T> WithFilter(Func<IComponentInteraction, Task<PaginationFilterResult>> filter)
     {
         _filter = filter;
         return this;

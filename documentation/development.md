@@ -466,7 +466,7 @@ What members may post in server channels is decided by `MessageContentPolicy` su
 | `NewMemberMediaPolicy` | Unverified members can't post links, attachments or embeds during their first 12 hours |
 | `LivestreamEmbedPolicy` | Embeds are suppressed in the livestreams channel |
 
-To add a rule, write a policy and register it in `Program.cs` after the others, in the order it should be asked:
+To add a rule, write a policy and register it in `Startup.cs` after the others, in the order it should be asked:
 
 ```csharp
 public class CapsLockPolicy : MessageContentPolicy
