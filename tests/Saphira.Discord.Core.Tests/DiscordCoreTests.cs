@@ -1,7 +1,7 @@
 using Discord;
 using Discord.Interactions;
 using Moq;
-using Saphira.Discord.Core.Entity.Guild.Role;
+using Saphira.Core;
 using Saphira.Discord.Core.Entity.Presence;
 using Saphira.Discord.Core.Interaction.Autocompletion.ValueProvider;
 using Saphira.Discord.Core.Interaction.TypeConverter;
@@ -54,48 +54,31 @@ public class ActivityTests
     }
 }
 
-public class GuildRoleTests
-{
-    private static IRole Role(string name)
-    {
-        var role = new Mock<IRole>();
-        role.SetupGet(r => r.Name).Returns(name);
-        return role.Object;
-    }
-
-    [Test]
-    public void RolesAreRecognisedByName()
-    {
-        Assert.Multiple(() =>
-        {
-            Assert.That(GuildRole.IsTeamRole(Role("Saphi Team")), Is.True);
-            Assert.That(GuildRole.IsVerifiedRole(Role("Verified")), Is.True);
-            Assert.That(GuildRole.IsStreamingRole(Role("Streaming")), Is.True);
-            Assert.That(GuildRole.IsWRFeedRole(Role("WR Feed")), Is.True);
-            Assert.That(GuildRole.IsTeamRole(Role("saphi team")), Is.False);
-        });
-    }
-}
-
 public class ToggleableRoleValueProviderTests
 {
-    [Test]
-    public async Task EveryToggleableRoleIsOffered()
+    private readonly ToggleableRoleValueProvider _provider = new(new Configuration
     {
-        var values = await new ToggleableRoleValueProvider().GetValuesAsync();
-
-        Assert.That(values.Select(v => v.Name), Is.EquivalentTo(new[] { "Saphi Updates", "Server Updates", "WR Feed", "CTE Updates" }));
-    }
+        Roles = { Toggleable = ["Saphi Updates", "Server Updates", "WR Feed"] }
+    });
 
     [Test]
-    public void RolesAreLookedUpById()
+    public async Task EveryConfiguredRoleIsOfferedInOrder()
     {
+        var values = await _provider.GetValuesAsync();
+
         Assert.Multiple(() =>
         {
-            Assert.That(ToggleableRoleValueProvider.GetToggleableRole(3), Is.EqualTo("WR Feed"));
-            Assert.That(ToggleableRoleValueProvider.GetToggleableRole(99), Is.Null);
+            Assert.That(values.Select(v => v.Name), Is.EqualTo(new[] { "Saphi Updates", "Server Updates", "WR Feed" }));
+            Assert.That(values.Select(v => v.Id), Is.EqualTo(new[] { 1, 2, 3 }));
         });
     }
+
+    [TestCase(3, ExpectedResult = "WR Feed")]
+    [TestCase(1, ExpectedResult = "Saphi Updates")]
+    [TestCase(4, ExpectedResult = null)]
+    [TestCase(0, ExpectedResult = null)]
+    [TestCase(-1, ExpectedResult = null)]
+    public string? RolesAreLookedUpById(int id) => _provider.GetToggleableRole(id);
 }
 
 public class EmoteTypeConverterTests

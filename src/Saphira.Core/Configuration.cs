@@ -1,28 +1,41 @@
+using Microsoft.Extensions.Configuration;
+using Saphira.Core.Settings;
+
 namespace Saphira.Core;
 
+/// <summary>
+/// The settings from config.json. Every section has defaults, so config.json only needs the secrets, the server and
+/// whatever differs from the defaults. Lists have no defaults: the binder would add the configured items to them.
+/// </summary>
 public class Configuration
 {
-    public string BotToken { get; set; } = "";
+    [ConfigurationKeyName("discord")]
+    public DiscordSettings Discord { get; set; } = new();
 
-    public ulong BotOwnerId { get; set; }
+    [ConfigurationKeyName("logging")]
+    public LoggingSettings Logging { get; set; } = new();
 
-    public int MinimumLogLevel { get; set; }
+    [ConfigurationKeyName("channels")]
+    public ChannelSettings Channels { get; set; } = new();
 
-    public ulong GuildId { get; set; }
+    [ConfigurationKeyName("roles")]
+    public RoleSettings Roles { get; set; } = new();
 
-    public string MainChannel { get; set; } = "";
+    [ConfigurationKeyName("members")]
+    public MemberSettings Members { get; set; } = new();
 
-    public string DmLogChannel { get; set; } = "";
+    [ConfigurationKeyName("commands")]
+    public CommandSettings Commands { get; set; } = new();
 
-    public string SubmissionFeedChannel { get; set; } = "";
+    [ConfigurationKeyName("autocomplete")]
+    public AutocompleteSettings Autocomplete { get; set; } = new();
 
-    public string LivestreamsChannel { get; set; } = "";
+    [ConfigurationKeyName("pagination")]
+    public PaginationSettings Pagination { get; set; } = new();
 
-    public List<string> CommandsAllowedChannels { get; set; } = new();
+    [ConfigurationKeyName("submission_feed")]
+    public SubmissionFeedSettings SubmissionFeed { get; set; } = new();
 
-    public int MaxAutocompleteSuggestions { get; set; }
-
-    public string SaphiApiKey { get; set; } = "";
-
-    public string SaphiApiBaseUrl { get; set; } = "";
+    [ConfigurationKeyName("saphi_api")]
+    public SaphiApiSettings SaphiApi { get; set; } = new();
 }

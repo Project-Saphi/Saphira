@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -15,12 +16,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 10;
+    private const string Name = "pbs";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string AllCategories = "all";
     private const string ModeSwitcher = "mode";
     private const string CollectionSwitcher = "collection";
@@ -33,7 +37,7 @@ public class PBsCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagination
         );
     }
 
-    [SlashCommand("pbs", "Get the personal best times of a player")]
+    [SlashCommand(Name, "Get the personal best times of a player")]
     public async Task HandleCommand(
         [Summary(description: "The player (default: you)")]
         [Autocomplete(typeof(GenericAutocompleteHandler<PlayerValueProvider>))] int? player = null,

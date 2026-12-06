@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -14,12 +15,14 @@ using System.Globalization;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(30)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 12;
+    private const string Name = "tracks";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
 
     public override SlashCommandMetadata GetMetadata()
     {
@@ -29,7 +32,7 @@ public class TracksCommand(ISaphiApiClient client, SaphiCatalog catalog, Paginat
         );
     }
 
-    [SlashCommand("tracks", "List the tracks of a collection")]
+    [SlashCommand(Name, "List the tracks of a collection")]
     public async Task HandleCommand(
         [Summary(description: "Track collection (default: Saphi Tracks)")]
         [Autocomplete(typeof(GenericAutocompleteHandler<CollectionValueProvider>))] int? collection = null,

@@ -1,10 +1,11 @@
 using Discord;
+using Saphira.Core;
 using Saphira.Core.Logging;
 using System.Collections.Concurrent;
 
 namespace Saphira.Discord.Pagination.Component;
 
-public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time)
+public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time, Configuration configuration)
 {
     public const string PreviousPrefix = "pagination:prev:";
     public const string NextPrefix = "pagination:next:";
@@ -16,8 +17,6 @@ public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time
 
     private readonly ConcurrentDictionary<Guid, PaginationState> _paginationStates = [];
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _cleanupTokens = [];
-    /// <summary>How long a card's controls keep working after it was sent.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     public void RegisterPagination(Guid paginationId, PaginationState state)
     {
@@ -29,7 +28,7 @@ public class PaginationComponentHandler(IMessageLogger logger, TimeProvider time
         var cts = new CancellationTokenSource();
         _cleanupTokens[paginationId] = cts;
 
-        _ = Task.Delay(Timeout, time, cts.Token).ContinueWith(t =>
+        _ = Task.Delay(configuration.Pagination.Timeout, time, cts.Token).ContinueWith(t =>
         {
             if (!t.IsCanceled)
             {

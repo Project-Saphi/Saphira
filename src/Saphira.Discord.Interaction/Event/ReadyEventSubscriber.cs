@@ -36,7 +36,7 @@ public class ReadyEventSubscriber(DiscordSocketClient client, InteractionService
 
     private async Task RegisterCommandsAsync()
     {
-        await interactionService.RegisterCommandsToGuildAsync(configuration.GuildId);
-        logger.Log(LogSeverity.Info, "Saphira", $"Registered commands to guild {configuration.GuildId}");
+        await interactionService.RegisterCommandsToGuildAsync(configuration.Discord.GuildId);
+        logger.Log(LogSeverity.Info, "Saphira", $"Registered commands to guild {configuration.Discord.GuildId}");
     }
 }

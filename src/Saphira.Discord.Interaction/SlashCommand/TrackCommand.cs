@@ -15,7 +15,7 @@ using System.Globalization;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
 public class TrackCommand(ISaphiApiClient client, SaphiCatalog catalog) : SaphiCommand(client, catalog)

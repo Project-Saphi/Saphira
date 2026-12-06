@@ -102,12 +102,14 @@ public class StreamingRoleRuleTests
 
 public class MemberMilestoneTests
 {
-    [TestCase(100, "We just reached 100 members. :partying_face:")]
-    [TestCase(1200, "We just reached 1200 members. :partying_face:")]
-    [TestCase(101, null)]
-    [TestCase(0, null)]
-    public void EveryHundredthMemberIsCelebrated(int count, string? expected)
+    [TestCase(100, 100, "We just reached 100 members. :partying_face:")]
+    [TestCase(1200, 100, "We just reached 1200 members. :partying_face:")]
+    [TestCase(101, 100, null)]
+    [TestCase(0, 100, null)]
+    [TestCase(250, 50, "We just reached 250 members. :partying_face:")]
+    [TestCase(250, 100, null)]
+    public void EveryMemberCountDivisibleByTheStepIsCelebrated(int count, int step, string? expected)
     {
-        Assert.That(MemberMilestone.Announcement(count), Is.EqualTo(expected));
+        Assert.That(MemberMilestone.Announcement(count, step), Is.EqualTo(expected));
     }
 }

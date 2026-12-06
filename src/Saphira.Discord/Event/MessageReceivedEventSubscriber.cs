@@ -71,25 +71,25 @@ public class MessageReceivedEventSubscriber(
 
     private async Task LogDirectMessageAsync(IMessage message)
     {
-        var guild = client.Guilds.FirstOrDefault(g => g.Id == configuration.GuildId);
+        var guild = client.Guilds.FirstOrDefault(g => g.Id == configuration.Discord.GuildId);
 
         if (guild == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"Saphira is not in the server with ID {configuration.GuildId}. Unable to log Saphira's DMs.");
+            logger.Log(LogSeverity.Error, "Saphira", $"Saphira is not in the server with ID {configuration.Discord.GuildId}. Unable to log Saphira's DMs.");
             return;
         }
 
-        var targetChannel = guild.Channels.FirstOrDefault(c => c.Name == configuration.DmLogChannel);
+        var targetChannel = guild.Channels.FirstOrDefault(c => c.Name == configuration.Channels.DmLog);
 
         if (targetChannel == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.DmLogChannel} does not exist. Unable to log Saphira's DMs.");
+            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.Channels.DmLog} does not exist. Unable to log Saphira's DMs.");
             return;
         }
 
         if (targetChannel is not ITextChannel dmLogChannel)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.DmLogChannel} is not a text channel. Unable to log Saphira's DMs.");
+            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.Channels.DmLog} is not a text channel. Unable to log Saphira's DMs.");
             return;
         }
 

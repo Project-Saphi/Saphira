@@ -46,7 +46,7 @@ public class ConsoleMessageLogger(Configuration configuration, TimeProvider time
 
     private bool MeetsLogLevelRequirement(LogSeverity severity)
     {
-        return (int) severity <= configuration.MinimumLogLevel;
+        return severity <= configuration.Logging.MinimumLevel;
     }
 
     public static ConsoleColor GetLogColor(LogSeverity severity)

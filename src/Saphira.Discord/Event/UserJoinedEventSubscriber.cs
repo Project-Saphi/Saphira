@@ -30,14 +30,14 @@ public class UserJoinedEventSubscriber(DiscordSocketClient client, Configuration
     private async Task HandleUserJoinedAsync(SocketGuildUser user)
     {
         var guild = user.Guild;
-        var announcement = MemberMilestone.Announcement(guild.MemberCount);
+        var announcement = MemberMilestone.Announcement(guild.MemberCount, configuration.Members.MilestoneStep);
 
         if (announcement == null)
         {
             return;
         }
 
-        if (guild.Channels.FirstOrDefault(channel => channel.Name == configuration.MainChannel) is ITextChannel mainChannel)
+        if (guild.Channels.FirstOrDefault(channel => channel.Name == configuration.Channels.Main) is ITextChannel mainChannel)
         {
             await mainChannel.SendMessageAsync(announcement);
         }

@@ -16,15 +16,7 @@ namespace Saphira.Discord.Interaction.Cronjob;
 [AutoRegister]
 public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiClient saphiClient, SaphiCatalog catalog, Configuration configuration, IMessageLogger logger, TimeProvider time) : ICronjob
 {
-    /// <summary>
-    /// How far back each run looks, comfortably more than one interval so nothing slips through. Runs are skipped
-    /// while a slow one is still posting, so this also has to cover those; what was posted already is told apart by id.
-    /// </summary>
-    private const string LookBack = "10m";
-
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
-
-    private readonly SubmissionFeed _feed = new(Interval, time);
+    private readonly SubmissionFeed _feed = new(configuration.SubmissionFeed, time);
 
     /// <summary>The scheduler starts a run every interval even while the last one is still posting; those runs are skipped.</summary>
     private readonly SemaphoreSlim _running = new(1, 1);
@@ -49,29 +41,29 @@ public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiC
 
     private async Task PostNewSubmissionsAsync()
     {
-        var guild = discordClient.Guilds.FirstOrDefault(g => g.Id == configuration.GuildId);
+        var guild = discordClient.Guilds.FirstOrDefault(g => g.Id == configuration.Discord.GuildId);
 
         if (guild == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"Saphira is not in the server with ID {configuration.GuildId}. Unable to post new submissions");
+            logger.Log(LogSeverity.Error, "Saphira", $"Saphira is not in the server with ID {configuration.Discord.GuildId}. Unable to post new submissions");
             return;
         }
 
-        var channel = guild.Channels.FirstOrDefault(c => c.Name == configuration.SubmissionFeedChannel);
+        var channel = guild.Channels.FirstOrDefault(c => c.Name == configuration.Channels.SubmissionFeed);
 
         if (channel == null)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"No channel {configuration.SubmissionFeedChannel} exists. Unable to post new submissions");
+            logger.Log(LogSeverity.Error, "Saphira", $"No channel {configuration.Channels.SubmissionFeed} exists. Unable to post new submissions");
             return;
         }
 
         if (channel is not ITextChannel textChannel)
         {
-            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.SubmissionFeedChannel} is not a text channel. Unable to post new submissions");
+            logger.Log(LogSeverity.Error, "Saphira", $"The channel {configuration.Channels.SubmissionFeed} is not a text channel. Unable to post new submissions");
             return;
         }
 
-        var result = await saphiClient.GetSubmissionsAsync(LookBack, perPage: 100, forceRefresh: true);
+        var result = await saphiClient.GetSubmissionsAsync(configuration.SubmissionFeed.LookBack, perPage: 100, forceRefresh: true);
 
         if (!result.Success || result.Response == null)
         {
@@ -104,7 +96,7 @@ public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiC
             {
                 if (_feed.MarkFailed(submission))
                 {
-                    logger.Log(LogSeverity.Error, "Saphira", $"Failed to post submission #{submission.Id} {SubmissionFeed.MaxAttempts} times, skipping it: {ex}");
+                    logger.Log(LogSeverity.Error, "Saphira", $"Failed to post submission #{submission.Id} {configuration.SubmissionFeed.MaxAttempts} times, skipping it: {ex}");
                     continue;
                 }
 
@@ -114,7 +106,7 @@ public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiC
         }
     }
 
-    public TimeSpan GetStartDelay() => Interval;
+    public TimeSpan GetStartDelay() => configuration.SubmissionFeed.Interval;
 
-    public TimeSpan GetInterval() => Interval;
+    public TimeSpan GetInterval() => configuration.SubmissionFeed.Interval;
 }

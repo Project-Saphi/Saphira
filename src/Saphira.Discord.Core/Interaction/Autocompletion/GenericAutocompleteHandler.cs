@@ -13,9 +13,6 @@ public class GenericAutocompleteHandler<TProvider> : AutocompleteHandler
     /// <summary>Discord shows at most 25 suggestions.</summary>
     public const int MaxSuggestions = 25;
 
-    /// <summary>Used when the configured number is outside what Discord allows.</summary>
-    public const int DefaultSuggestions = 15;
-
     /// <summary>Discord rejects suggestion names longer than this.</summary>
     public const int MaxNameLength = 100;
 
@@ -32,7 +29,7 @@ public class GenericAutocompleteHandler<TProvider> : AutocompleteHandler
             var provider = services.GetRequiredService<TProvider>();
             var userInput = autocompleteInteraction.Data.Current.Value?.ToString() ?? "";
 
-            var suggestions = await SuggestAsync(provider, userInput, SuggestionCount(configuration.MaxAutocompleteSuggestions));
+            var suggestions = await SuggestAsync(provider, userInput, SuggestionCount(configuration.Autocomplete.MaxSuggestions));
 
             return AutocompletionResult.FromSuccess(suggestions);
         }
@@ -60,9 +57,8 @@ public class GenericAutocompleteHandler<TProvider> : AutocompleteHandler
             .Select(v => new AutocompleteResult(Truncate(v.Name), v.Id.ToString()))];
     }
 
-    /// <summary>The configured number of suggestions, or <see cref="DefaultSuggestions"/> if Discord doesn't allow it.</summary>
-    public static int SuggestionCount(int configured) =>
-        configured is >= 1 and <= MaxSuggestions ? configured : DefaultSuggestions;
+    /// <summary>The configured number of suggestions, kept within what Discord allows.</summary>
+    public static int SuggestionCount(int configured) => Math.Clamp(configured, 1, MaxSuggestions);
 
     /// <summary>Matches anywhere in the name, or the id exactly, listing names that start with the input first.</summary>
     private static List<Value> Filter(List<Value>? values, string userInput)

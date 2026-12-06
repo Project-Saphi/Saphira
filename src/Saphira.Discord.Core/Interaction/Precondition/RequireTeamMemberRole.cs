@@ -1,5 +1,7 @@
 using Discord;
 using Discord.Interactions;
+using Microsoft.Extensions.DependencyInjection;
+using Saphira.Core;
 using Saphira.Discord.Core.Entity.Guild.Member;
 
 namespace Saphira.Discord.Core.Interaction.Precondition;
@@ -18,7 +20,7 @@ public class RequireTeamMemberRole : PreconditionAttribute
             return Task.FromResult(PreconditionResult.FromError("User not found."));
         }
 
-        if (GuildMember.IsTeamMember(guildUser))
+        if (GuildMember.IsTeamMember(guildUser, services.GetRequiredService<Configuration>().Roles))
         {
             return Task.FromResult(PreconditionResult.FromSuccess());
         }

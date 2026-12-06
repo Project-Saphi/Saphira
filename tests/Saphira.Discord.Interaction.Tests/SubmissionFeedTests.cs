@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Time.Testing;
+using Saphira.Core.Settings;
 using Saphira.Discord.Interaction.Cronjob;
 using Saphira.Saphi.Core.Entity.Leaderboard;
 
@@ -6,7 +7,7 @@ namespace Saphira.Discord.Interaction.Tests;
 
 public class SubmissionFeedTests
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+    private static readonly SubmissionFeedSettings Settings = new() { Interval = TimeSpan.FromMinutes(1) };
 
     private FakeTimeProvider _time = null!;
     private SubmissionFeed _feed = null!;
@@ -15,7 +16,7 @@ public class SubmissionFeedTests
     public void SetUp()
     {
         _time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
-        _feed = new SubmissionFeed(Interval, _time);
+        _feed = new SubmissionFeed(Settings, _time);
     }
 
     private Submission Submitted(int id, TimeSpan ago) =>
@@ -96,7 +97,7 @@ public class SubmissionFeedFailureTests
     public void SetUp()
     {
         _time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
-        _feed = new SubmissionFeed(TimeSpan.FromMinutes(1), _time);
+        _feed = new SubmissionFeed(new SubmissionFeedSettings { MaxAttempts = 3 }, _time);
     }
 
     private Submission Recent(int id) =>
@@ -121,7 +122,7 @@ public class SubmissionFeedFailureTests
         var recent = new List<Submission> { Recent(1), Recent(2) };
         _feed.SelectUnposted(recent);
 
-        for (var attempt = 1; attempt < SubmissionFeed.MaxAttempts; attempt++)
+        for (var attempt = 1; attempt < 3; attempt++)
         {
             Assert.That(_feed.MarkFailed(recent[0]), Is.False);
         }

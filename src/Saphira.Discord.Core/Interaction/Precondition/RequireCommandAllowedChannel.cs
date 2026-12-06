@@ -26,7 +26,7 @@ public class RequireCommandAllowedChannel : PreconditionAttribute
         }
 
         var configuration = services.GetRequiredService<Configuration>();
-        if (configuration.CommandsAllowedChannels.Any(channel => channel == textChannel.Name) || GuildMember.IsTeamMember(user))
+        if (configuration.Channels.CommandsAllowed.Any(channel => channel == textChannel.Name) || GuildMember.IsTeamMember(user, configuration.Roles))
         {
             return Task.FromResult(PreconditionResult.FromSuccess());
         }

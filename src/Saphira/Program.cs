@@ -1,7 +1,6 @@
 ﻿using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Saphira.Core;
 using Saphira.Core.Cronjob;
@@ -14,11 +13,22 @@ public class Program
 {
     public static async Task Main()
     {
-        var configuration = BuildConfiguration();
+        Configuration configuration;
 
-        if (Startup.ValidateConfiguration(configuration) is { } error)
+        try
         {
-            Console.WriteLine($"{error} Unable to start Saphira.");
+            configuration = Startup.LoadConfiguration(Path.Combine(Directory.GetCurrentDirectory(), "config.json"));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or InvalidOperationException)
+        {
+            Console.WriteLine($"{ex.Message} Unable to start Saphira.");
+            return;
+        }
+
+        if (Startup.ValidateConfiguration(configuration) is { } problems)
+        {
+            Console.WriteLine(problems);
+            Console.WriteLine("Unable to start Saphira.");
             return;
         }
 
@@ -29,7 +39,7 @@ public class Program
         var interactionHandler = new InteractionHandler(serviceProvider);
         await interactionHandler.InitializeAsync();
 
-        await client.LoginAsync(TokenType.Bot, configuration.BotToken);
+        await client.LoginAsync(TokenType.Bot, configuration.Discord.BotToken);
         await client.StartAsync();
 
         serviceProvider.RegisterCronjobs();
@@ -39,16 +49,6 @@ public class Program
         cronjobScheduler.ScheduleCronjobs();
 
         await Task.Delay(-1);
-    }
-
-    private static Configuration BuildConfiguration()
-    {
-        var configuration = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
-            .AddJsonFile("config.json", optional: false, reloadOnChange: true)
-            .Build();
-
-        return configuration.Get<Configuration>() ?? throw new Exception("Failed to load configuration from config.json");
     }
 
     private static DiscordSocketClient CreateClient()

@@ -31,7 +31,7 @@ public class MessageModeratorTests
     [Test]
     public void WithoutObjectionsTheMessageStays()
     {
-        var moderator = new MessageModerator([new StubPolicy("a", PolicyVerdict.Allow)]);
+        var moderator = new MessageModerator([new StubPolicy("a", PolicyVerdict.Allow)], new Configuration());
 
         Assert.That(moderator.Decide(Message()), Is.EqualTo(ModerationDecision.None));
     }
@@ -44,7 +44,7 @@ public class MessageModeratorTests
             new StubPolicy("embeds", PolicyVerdict.SuppressEmbeds),
             new StubPolicy("spam", PolicyVerdict.Remove("no spam")),
             new StubPolicy("fine", PolicyVerdict.Allow)
-        ]);
+        ], new Configuration());
 
         Assert.That(moderator.Decide(Message()), Is.EqualTo(new ModerationDecision(MessageAction.Remove, "no spam", "spam")));
     }
@@ -56,7 +56,7 @@ public class MessageModeratorTests
         [
             new StubPolicy("first", PolicyVerdict.Remove("first warning")),
             new StubPolicy("second", PolicyVerdict.Remove("second warning"))
-        ]);
+        ], new Configuration());
 
         Assert.That(moderator.Decide(Message()).Policy, Is.EqualTo("first"));
     }
@@ -65,7 +65,7 @@ public class MessageModeratorTests
     public void BotsTheTeamAndDirectMessagesAreExemptFromEveryPolicy()
     {
         var policy = new StubPolicy("strict", PolicyVerdict.Remove("gone"));
-        var moderator = new MessageModerator([policy]);
+        var moderator = new MessageModerator([policy], new Configuration());
 
         Assert.Multiple(() =>
         {
@@ -115,7 +115,7 @@ public class NewMemberMediaPolicyTests
     public void SetUp()
     {
         _time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero));
-        _policy = new NewMemberMediaPolicy(new RestrictedContentDetector(), _time);
+        _policy = new NewMemberMediaPolicy(new RestrictedContentDetector(), _time, new Configuration());
     }
 
     private IGuildUser Newcomer(params string[] roles) => FakeDiscord.Member(joinedAt: _time.GetUtcNow().AddHours(-1), roles: roles);
@@ -162,7 +162,7 @@ public class NewMemberMediaPolicyTests
 
 public class LivestreamEmbedPolicyTests
 {
-    private readonly LivestreamEmbedPolicy _policy = new(new Configuration { LivestreamsChannel = "livestreams" });
+    private readonly LivestreamEmbedPolicy _policy = new(new Configuration { Channels = { Livestreams = "livestreams" } });
 
     [Test]
     public void EmbedsAreSuppressedOnlyInTheLivestreamsChannel()
@@ -188,9 +188,9 @@ public class ServerPoliciesTests
         var moderator = new MessageModerator(
         [
             new InviteLinkPolicy(new InviteLinkDetector()),
-            new NewMemberMediaPolicy(new RestrictedContentDetector(), time),
-            new LivestreamEmbedPolicy(new Configuration { LivestreamsChannel = "livestreams" })
-        ]);
+            new NewMemberMediaPolicy(new RestrictedContentDetector(), time, new Configuration()),
+            new LivestreamEmbedPolicy(new Configuration { Channels = { Livestreams = "livestreams" } })
+        ], new Configuration());
         var newcomer = FakeDiscord.Member(joinedAt: time.GetUtcNow().AddHours(-1));
 
         var decision = moderator.Decide(FakeDiscord.Message(newcomer, FakeDiscord.TextChannel("livestreams"), "https://discord.gg/abc"));

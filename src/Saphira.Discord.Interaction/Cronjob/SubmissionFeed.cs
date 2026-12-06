@@ -1,3 +1,4 @@
+using Saphira.Core.Settings;
 using Saphira.Saphi.Core;
 using Saphira.Saphi.Core.Entity.Leaderboard;
 
@@ -8,14 +9,8 @@ namespace Saphira.Discord.Interaction.Cronjob;
 /// posts what arrived within one interval and takes the newest older submission as already posted; from then on the
 /// highest posted id decides.
 /// </summary>
-public class SubmissionFeed(TimeSpan interval, TimeProvider time)
+public class SubmissionFeed(SubmissionFeedSettings settings, TimeProvider time)
 {
-    /// <summary>
-    /// How often a submission may fail to post before it is skipped. The feed posts in order, so a submission that
-    /// keeps failing holds back every newer one, and those could age out of the look-back window meanwhile.
-    /// </summary>
-    public const int MaxAttempts = 2;
-
     private readonly Lock _lock = new();
     private readonly Dictionary<int, int> _failures = [];
     private int? _lastPostedId;
@@ -31,7 +26,7 @@ public class SubmissionFeed(TimeSpan interval, TimeProvider time)
     {
         lock (_lock)
         {
-            var cutoff = time.GetUtcNow() - interval;
+            var cutoff = time.GetUtcNow() - settings.Interval;
             var lastPostedId = _lastPostedId;
 
             List<Submission> unposted = [.. recent
@@ -63,7 +58,7 @@ public class SubmissionFeed(TimeSpan interval, TimeProvider time)
     }
 
     /// <summary>
-    /// Records that a submission failed to post. Returns true once it has failed <see cref="MaxAttempts"/> times: it then
+    /// Records that a submission failed to post. Returns true once it has failed <see cref="SubmissionFeedSettings.MaxAttempts"/> times: it then
     /// counts as done, so the feed moves on to newer submissions. Otherwise it is tried again on the next run.
     /// </summary>
     public bool MarkFailed(Submission submission)
@@ -72,7 +67,7 @@ public class SubmissionFeed(TimeSpan interval, TimeProvider time)
         {
             var failures = _failures.GetValueOrDefault(submission.Id) + 1;
 
-            if (failures < MaxAttempts)
+            if (failures < settings.MaxAttempts)
             {
                 _failures[submission.Id] = failures;
                 return false;

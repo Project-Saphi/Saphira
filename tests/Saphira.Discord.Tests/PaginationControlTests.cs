@@ -1,6 +1,7 @@
 using Discord;
 using Discord.Interactions;
 using Moq;
+using Saphira.Core;
 using Saphira.Core.Logging;
 using Saphira.Discord.Pagination;
 using Saphira.Discord.Pagination.Builder;
@@ -24,7 +25,7 @@ public class PaginationControlTests
     public void SetUp()
     {
         _logger = new Mock<IMessageLogger>();
-        _handler = new PaginationComponentHandler(_logger.Object, TimeProvider.System);
+        _handler = new PaginationComponentHandler(_logger.Object, TimeProvider.System, new Configuration());
         _rendered = [];
     }
 
@@ -243,7 +244,7 @@ public class PaginationInteractionTests
     [SetUp]
     public void SetUp()
     {
-        _handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, TimeProvider.System);
+        _handler = new PaginationComponentHandler(new Mock<IMessageLogger>().Object, TimeProvider.System, new Configuration());
         _component = new Mock<IComponentInteraction>();
 
         var context = new Mock<IInteractionContext>();

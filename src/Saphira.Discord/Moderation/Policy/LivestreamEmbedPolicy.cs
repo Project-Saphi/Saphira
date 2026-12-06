@@ -7,7 +7,7 @@ namespace Saphira.Discord.Moderation.Policy;
 public class LivestreamEmbedPolicy(Configuration configuration) : MessageContentPolicy
 {
     public override PolicyVerdict Evaluate(IMessage message, ITextChannel channel) =>
-        channel.Name == configuration.LivestreamsChannel
+        channel.Name == configuration.Channels.Livestreams
             ? PolicyVerdict.SuppressEmbeds
             : PolicyVerdict.Allow;
 }

@@ -1,13 +1,15 @@
 using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.DependencyInjection;
+using Saphira.Core;
 using Saphira.Core.Security.Cooldown;
 using Saphira.Discord.Core.Entity.Guild.Member;
 
 namespace Saphira.Discord.Core.Interaction.Precondition;
 
+/// <summary>Limits how often a member may use the command; the cooldown comes from <c>commands</c> in config.json.</summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
-public class RequireCooldownExpired(int cooldown) : PreconditionAttribute
+public class RequireCooldownExpired : PreconditionAttribute
 {
     public const string ActionName = "usage";
 
@@ -17,17 +19,18 @@ public class RequireCooldownExpired(int cooldown) : PreconditionAttribute
         IServiceProvider services
         )
     {
+        var configuration = services.GetRequiredService<Configuration>();
         var cooldownService = services.GetRequiredService<CooldownService>();
         var registryName = cooldownService.CreateCooldownRegistryName(commandInfo.Name);
 
-        cooldownService.EnsureRegistry(registryName, TimeSpan.FromSeconds(cooldown));
+        cooldownService.EnsureRegistry(registryName, configuration.Commands.CooldownOf(commandInfo.Name));
 
         if (context.User is not IGuildUser guildUser)
         {
             return Task.FromResult(PreconditionResult.FromError("User not found."));
         }
 
-        if (GuildMember.IsTeamMember(guildUser))
+        if (GuildMember.IsTeamMember(guildUser, configuration.Roles))
         {
             return Task.FromResult(PreconditionResult.FromSuccess());
         }

@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using Saphira.Core;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
 using Saphira.Discord.Interaction.Formatting;
@@ -16,12 +17,15 @@ using Saphira.Saphi.Interaction.Autocompletion.ValueProvider;
 
 namespace Saphira.Discord.Interaction.SlashCommand;
 
-[RequireCooldownExpired(15)]
+[RequireCooldownExpired]
 [RequireTextChannel]
 [RequireCommandAllowedChannel]
-public class SrHistoryCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler) : SaphiCommand(client, catalog)
+public class SrHistoryCommand(ISaphiApiClient client, SaphiCatalog catalog, PaginationComponentHandler paginationComponentHandler, Configuration configuration) : SaphiCommand(client, catalog)
 {
-    private const int EntriesPerPage = 10;
+    private const string Name = "sr-history";
+
+    private int EntriesPerPage => configuration.Commands.For(Name).EntriesPerPage;
+
     private const string ModeSwitcher = "mode";
 
     /// <summary>One card of the timeline: a record or a discovery.</summary>
@@ -37,7 +41,7 @@ public class SrHistoryCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagi
         );
     }
 
-    [SlashCommand("sr-history", "Show how the site record of a track progressed over time")]
+    [SlashCommand(Name, "Show how the site record of a track progressed over time")]
     public async Task HandleCommand(
         [Summary(description: "The track")]
         [Autocomplete(typeof(GenericAutocompleteHandler<TrackValueProvider>))] int track,
