@@ -1,3 +1,4 @@
+using Discord;
 using Discord.WebSocket;
 using Saphira.Core;
 using Saphira.Core.Event;
@@ -29,17 +30,16 @@ public class UserJoinedEventSubscriber(DiscordSocketClient client, Configuration
     private async Task HandleUserJoinedAsync(SocketGuildUser user)
     {
         var guild = user.Guild;
+        var announcement = MemberMilestone.Announcement(guild.MemberCount);
 
-        if (guild.Users.Count % 100 == 0)
+        if (announcement == null)
         {
-            var mainChannel = guild.Channels.FirstOrDefault(channel => channel.Name == configuration.MainChannel);
+            return;
+        }
 
-            if (mainChannel is not SocketTextChannel textChannel)
-            {
-                return;
-            }
-
-            await textChannel.SendMessageAsync($"We just reached {guild.Users.Count} members. :partying_face:");
+        if (guild.Channels.FirstOrDefault(channel => channel.Name == configuration.MainChannel) is ITextChannel mainChannel)
+        {
+            await mainChannel.SendMessageAsync(announcement);
         }
     }
 }

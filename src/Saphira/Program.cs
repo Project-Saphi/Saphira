@@ -14,6 +14,8 @@ using Saphira.Discord.Core.Entity.Guild;
 using Saphira.Discord.Core.Extensions.DependencyInjection;
 using Saphira.Discord.Core.Interaction;
 using Saphira.Discord.Messaging;
+using Saphira.Discord.Moderation;
+using Saphira.Discord.Moderation.Policy;
 using Saphira.Discord.Pagination.Component;
 using Saphira.Saphi.Api;
 
@@ -116,6 +118,10 @@ public class Program
             .AddTransient<GuildManager>()
             .AddTransient<InviteLinkDetector>()
             .AddTransient<RestrictedContentDetector>()
+            .AddTransient<MessageModerator>()
+            .AddTransient<MessageContentPolicy, InviteLinkPolicy>()
+            .AddTransient<MessageContentPolicy, NewMemberMediaPolicy>()
+            .AddTransient<MessageContentPolicy, LivestreamEmbedPolicy>()
             .AddTransient<TwitchClient>()
             .AddHttpClient()
             .AddMemoryCache()

@@ -12,6 +12,7 @@
 - [Logging](#logging)
 - [Pagination](#pagination)
 - [ASCII Tables](#ascii-tables)
+- [Message Content Policies](#message-content-policies)
 
 ## Project Structure
 
@@ -445,4 +446,38 @@ var table = new AsciiTableBuilder()
     .SetHeaderSeparator('═')                                            // Unicode box drawing character
     .SetWrapInCodeBlock(false)                                          // Don't wrap in code block (rarely needed)
     .Build();
+```
+
+## Message Content Policies
+
+What members may post in server channels is decided by `MessageContentPolicy` subclasses in `Saphira.Discord.Moderation.Policy`. A policy judges one concern and returns a `PolicyVerdict`:
+
+| Verdict | Effect |
+|---------|--------|
+| `PolicyVerdict.Allow` | Nothing happens |
+| `PolicyVerdict.SuppressEmbeds` | The message stays, its embeds are hidden |
+| `PolicyVerdict.Remove(warning)` | The message is deleted and the warning posted in its place |
+
+`MessageModerator` asks every policy and acts on the strictest verdict. Between equally strict verdicts, the policy registered first wins. Bots and team members are exempt from every policy, and direct messages aren't moderated.
+
+| Policy | Rule |
+|--------|------|
+| `InviteLinkPolicy` | No Discord invite links |
+| `NewMemberMediaPolicy` | Unverified members can't post links, attachments or embeds during their first 12 hours |
+| `LivestreamEmbedPolicy` | Embeds are suppressed in the livestreams channel |
+
+To add a rule, write a policy and register it in `Program.cs` after the others, in the order it should be asked:
+
+```csharp
+public class CapsLockPolicy : MessageContentPolicy
+{
+    public override PolicyVerdict Evaluate(IMessage message, ITextChannel channel) =>
+        message.Content.Length > 20 && message.Content == message.Content.ToUpperInvariant()
+            ? PolicyVerdict.Remove($"{message.Author.Mention}, please don't shout.")
+            : PolicyVerdict.Allow;
+}
+```
+
+```csharp
+.AddTransient<MessageContentPolicy, CapsLockPolicy>()
 ```
