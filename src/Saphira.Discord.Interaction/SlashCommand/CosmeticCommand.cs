@@ -48,7 +48,7 @@ public abstract class CosmeticCommand(ISaphiApiClient client, SaphiCatalog catal
 
         if (cosmetics.Count == 0)
         {
-            await FollowupWarningAsync(filterName != null ? $"There are no {plural} for {Bold(filterName)} yet." : $"There are no {plural} yet.");
+            await FollowupWarningAsync(filterName != null ? $"There are no {plural} for {Bold(SaphiFormat.Escape(filterName))} yet." : $"There are no {plural} yet.");
             return;
         }
 
@@ -66,7 +66,7 @@ public abstract class CosmeticCommand(ISaphiApiClient client, SaphiCatalog catal
 
                 foreach (var cosmetic in page.Items)
                 {
-                    embed.AddField(cosmetic.Name, CosmeticFormat.Describe(cosmetic, kind, detail(cosmetic), unlockables), inline: true);
+                    embed.AddField(DisplayName(cosmetic, kind, EmbedFieldBuilder.MaxFieldNameLength), CosmeticFormat.Describe(cosmetic, kind, detail(cosmetic), unlockables), inline: true);
                 }
 
                 return embed;
@@ -122,7 +122,7 @@ public abstract class CosmeticCommand(ISaphiApiClient client, SaphiCatalog catal
 
         var embed = new EmbedBuilder()
             .WithColor(CardColor.Primary)
-            .WithTitle(cosmetic.Name)
+            .WithTitle(DisplayName(cosmetic, kind, EmbedBuilder.MaxTitleLength))
             .WithUrl(Client.ToAbsoluteUrl($"/cosmetics/{sitePath}/{cosmetic.Id}"))
             .WithDescription(!string.IsNullOrWhiteSpace(cosmetic.Author) ? $"by {MessageTextFormat.Bold(SaphiFormat.Escape(cosmetic.Author))}" : MessageTextFormat.Italic("unknown author"))
             .AddField("📋 Details", EmbedLayout.Column(detailLines), inline: true)
@@ -141,5 +141,15 @@ public abstract class CosmeticCommand(ISaphiApiClient client, SaphiCatalog catal
         embed.WithFooter($"{kind} #{cosmetic.Id}");
 
         await FollowupEmbedAsync(embed.Build());
+    }
+
+    /// <summary>
+    /// The cosmetic's name, escaped and cut to <paramref name="maxLength"/>; its kind and id when it has none, since
+    /// Discord refuses a field without a name.
+    /// </summary>
+    private static string DisplayName(Cosmetic cosmetic, string kind, int maxLength)
+    {
+        var name = string.IsNullOrWhiteSpace(cosmetic.Name) ? $"{kind} #{cosmetic.Id}" : SaphiFormat.Escape(cosmetic.Name);
+        return name.Length <= maxLength ? name : name[..(maxLength - 1)] + "…";
     }
 }

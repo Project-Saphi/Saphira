@@ -250,7 +250,7 @@ public class SaphiApiClient : ISaphiApiClient
             ("show_locked", showLocked));
 
     public Task<SaphiApiResult<SaphiApiResponse<Unlockable>>> GetUnlockablesAsync(bool forceRefresh = false) =>
-        GetAsync<SaphiApiResponse<Unlockable>>(SaphiApiEndpoint.Unlockables, _cacheDurations.Unlockable, forceRefresh);
+        GetAllPagesAsync<Unlockable>(SaphiApiEndpoint.Unlockables, _cacheDurations.Unlockable, forceRefresh);
 
     public Task<SaphiApiResult<SaphiApiResponse<Character>>> GetCharactersAsync(bool forceRefresh = false) =>
         GetAllPagesAsync<Character>(SaphiApiEndpoint.Characters, _cacheDurations.ReferenceData, forceRefresh);
