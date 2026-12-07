@@ -1,5 +1,6 @@
 using Saphira.Saphi.Api.Response;
 using Saphira.Saphi.Core.Entity;
+using Saphira.Saphi.Core.Entity.Cosmetic;
 using Saphira.Saphi.Core.Entity.Event;
 using Saphira.Saphi.Core.Entity.Leaderboard;
 using Saphira.Saphi.Core.Entity.Ranking;
@@ -146,6 +147,19 @@ public interface ISaphiApiClient
         int userId,
         bool showLocked = false,
         bool forceRefresh = false);
+
+    /// <summary>Every unlockable that isn't hidden, with its unlock condition.</summary>
+    Task<SaphiApiResult<SaphiApiResponse<Unlockable>>> GetUnlockablesAsync(bool forceRefresh = false);
+
+    Task<SaphiApiResult<SaphiApiResponse<Character>>> GetCharactersAsync(bool forceRefresh = false);
+
+    // Cosmetics: only the enabled ones, without their downloads
+
+    Task<SaphiApiResult<SaphiApiResponse<Paintjob>>> GetPaintjobsAsync(bool forceRefresh = false);
+
+    Task<SaphiApiResult<SaphiApiResponse<Skin>>> GetSkinsAsync(bool forceRefresh = false);
+
+    Task<SaphiApiResult<SaphiApiResponse<Wheels>>> GetWheelsAsync(bool forceRefresh = false);
 
     // Rankings
 

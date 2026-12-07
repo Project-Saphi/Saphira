@@ -285,11 +285,10 @@ public class ConfigurationLoadingTests
     {
         var example = Startup.LoadConfiguration(ExampleConfiguration());
 
-        // what has no default: secrets, the server and the lists
         var defaults = new Configuration
         {
             Discord = example.Discord,
-            Channels = { CommandsAllowed = example.Channels.CommandsAllowed },
+            Channels = { CommandsAllowed = example.Channels.CommandsAllowed, BotTrap = example.Channels.BotTrap },
             Roles = { Toggleable = example.Roles.Toggleable },
             SaphiApi = { BaseUrl = example.SaphiApi.BaseUrl, ApiKey = example.SaphiApi.ApiKey }
         };

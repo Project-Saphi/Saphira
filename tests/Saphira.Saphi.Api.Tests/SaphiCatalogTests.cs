@@ -145,4 +145,50 @@ public class SaphiCatalogTests
 
         Assert.That(track!.TrackId, Is.EqualTo(11));
     }
+
+    [Test]
+    public async Task UnlockablesAreFoundByIdAndMissingWhenTheApiFails()
+    {
+        _client.Setup(c => c.GetUnlockablesAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(
+            new Unlockable { Id = 21, Name = "Champion Paintjob", Description = "Reach Champion on every track" },
+            new Unlockable { Id = 22, Name = "Saphi Blue" }));
+
+        var unlockables = await _catalog.GetUnlockablesAsync();
+
+        _client.Setup(c => c.GetUnlockablesAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Unlockable>());
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(unlockables.Keys, Is.EquivalentTo(new[] { 21, 22 }));
+            Assert.That(unlockables[21].Description, Is.EqualTo("Reach Champion on every track"));
+            Assert.That(await _catalog.GetUnlockablesAsync(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task CharactersComeFromTheirOwnEndpoint()
+    {
+        _client.Setup(c => c.GetCharactersAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new Character { Id = 16, Name = "Nitros Oxide", DefaultPaintjobId = 25 }));
+
+        var characters = await _catalog.GetCharactersAsync();
+
+        _client.Setup(c => c.GetCharactersAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Character>());
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(characters.Single().DefaultPaintjobId, Is.EqualTo(25));
+            Assert.That(await _catalog.GetCharactersAsync(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task KartTypesComeFromTheReferenceData()
+    {
+        _client.Setup(c => c.GetReferenceDataAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new ReferenceData
+        {
+            KartTypes = [new KartType { Id = 1, Name = "Kart", HasWheels = true }, new KartType { Id = 2, Name = "Hovercraft" }]
+        }));
+
+        Assert.That((await _catalog.GetKartTypesAsync()).Select(k => k.Name), Is.EqualTo(new[] { "Kart", "Hovercraft" }));
+    }
 }

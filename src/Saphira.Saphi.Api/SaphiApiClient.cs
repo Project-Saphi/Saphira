@@ -7,6 +7,7 @@ using Saphira.Core.Settings;
 using Saphira.Saphi.Api.Json;
 using Saphira.Saphi.Api.Response;
 using Saphira.Saphi.Core.Entity;
+using Saphira.Saphi.Core.Entity.Cosmetic;
 using Saphira.Saphi.Core.Entity.Event;
 using Saphira.Saphi.Core.Entity.Leaderboard;
 using Saphira.Saphi.Core.Entity.Ranking;
@@ -247,6 +248,21 @@ public class SaphiApiClient : ISaphiApiClient
     public Task<SaphiApiResult<SaphiApiResponse<PlayerUnlockable>>> GetPlayerUnlockablesAsync(int userId, bool showLocked = false, bool forceRefresh = false) =>
         GetAsync<SaphiApiResponse<PlayerUnlockable>>(SaphiApiEndpoint.PlayerUnlockables(userId), _cacheDurations.PlayerUnlockables, forceRefresh,
             ("show_locked", showLocked));
+
+    public Task<SaphiApiResult<SaphiApiResponse<Unlockable>>> GetUnlockablesAsync(bool forceRefresh = false) =>
+        GetAsync<SaphiApiResponse<Unlockable>>(SaphiApiEndpoint.Unlockables, _cacheDurations.Unlockable, forceRefresh);
+
+    public Task<SaphiApiResult<SaphiApiResponse<Character>>> GetCharactersAsync(bool forceRefresh = false) =>
+        GetAllPagesAsync<Character>(SaphiApiEndpoint.Characters, _cacheDurations.ReferenceData, forceRefresh);
+
+    public Task<SaphiApiResult<SaphiApiResponse<Paintjob>>> GetPaintjobsAsync(bool forceRefresh = false) =>
+        GetAllPagesAsync<Paintjob>(SaphiApiEndpoint.Paintjobs, _cacheDurations.Cosmetic, forceRefresh, ("include_downloads", false));
+
+    public Task<SaphiApiResult<SaphiApiResponse<Skin>>> GetSkinsAsync(bool forceRefresh = false) =>
+        GetAllPagesAsync<Skin>(SaphiApiEndpoint.Skins, _cacheDurations.Cosmetic, forceRefresh, ("include_downloads", false));
+
+    public Task<SaphiApiResult<SaphiApiResponse<Wheels>>> GetWheelsAsync(bool forceRefresh = false) =>
+        GetAllPagesAsync<Wheels>(SaphiApiEndpoint.Wheels, _cacheDurations.Cosmetic, forceRefresh, ("include_downloads", false));
 
     public Task<SaphiApiResult<SaphiApiResponse<RankingEntry, RankingMeta>>> GetRankingsAsync(
         RankingType rankingType,

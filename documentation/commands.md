@@ -70,7 +70,7 @@ Get detailed information about the current server.
 
 ## 🏁 Saphi Commands
 
-All Saphi commands read from the Saphi REST API (v3 wherever an endpoint exists, v2 otherwise) and answer with a Components V2 card, or an embed where fields side by side read better (/achievements, /metrics, /track, /tracks, /pbs, /help). Paged results have ◀ ▶ buttons, and where a result has several views (game modes, categories, ranking types, locked/unlocked) dropdowns below the result change the view without running the command again, each with an icon per option and the active one preselected. On most commands only the person who ran the command can use these controls; they expire after 10 minutes.
+All Saphi commands read from the Saphi REST API (v3 wherever an endpoint exists, v2 otherwise) and answer with a Components V2 card, or an embed where fields side by side read better (/achievements, /metrics, /track, /tracks, /paintjob, /paintjobs, /skin, /skins, /wheel, /wheels, /pbs, /help). Paged results have ◀ ▶ buttons, and where a result has several views (game modes, categories, ranking types, locked/unlocked) dropdowns below the result change the view without running the command again, each with an icon per option and the active one preselected. On most commands only the person who ran the command can use these controls; they expire after 10 minutes.
 
 **Shared options**
 
@@ -231,6 +231,85 @@ The tracks of a collection.
 **Cooldown:**
 - 30 seconds (team members exempt)
 
+### `/paintjob`
+The details of a paintjob.
+
+**Usage:**
+```
+/paintjob paintjob:<paintjob>
+```
+
+**Response:**
+- Title linking to its page on the site, with the author below it
+- The kart type it fits, and when it was added
+- What unlocks it, and the characters that start with it
+- Its thumbnail as a large image
+
+### `/paintjobs`
+The paintjobs players can apply on their karts.
+
+**Usage:**
+```
+/paintjobs [kart:<kart type>]
+```
+
+**Response:**
+- A small card per paintjob, three side by side, sorted by name: author, the kart type it fits, what unlocks it and the paintjob ID. 12 per page
+- `kart` lists only the paintjobs that fit the kart or the hovercraft
+
+### `/skin`
+The details of a skin.
+
+**Usage:**
+```
+/skin skin:<skin>
+```
+
+**Response:**
+- Title linking to its page on the site, with the author below it
+- The character it belongs to, and when it was added
+- What unlocks it, and the characters that start with it
+- Its thumbnail as a large image
+
+### `/skins`
+The skins players can apply on their characters.
+
+**Usage:**
+```
+/skins [character:<character>]
+```
+
+**Response:**
+- A small card per skin, three side by side, sorted by name: author, the character it belongs to, what unlocks it and the skin ID. 12 per page
+- `character` lists only that character's skins
+
+### `/wheel`
+The details of a set of wheels.
+
+**Usage:**
+```
+/wheel wheels:<wheels>
+```
+
+**Response:**
+- Title linking to its page on the site, with the author below it
+- The effect of each layer (surface, marks, impact), and when it was added
+- What unlocks it, and the characters that start with it
+- Its thumbnail as a large image
+
+### `/wheels`
+The wheels players can put on their karts.
+
+**Usage:**
+```
+/wheels
+```
+
+**Response:**
+- A small card per set of wheels, three side by side, sorted by name: author, their effects (e.g. ✨ Roll · Skidmarks), what unlocks them and the wheels ID. 12 per page
+
+Autocomplete lists every paintjob with its kart type, every skin with its character and every set of wheels, by name. Cosmetics are free to use (🔓) or need an unlockable (🔒 with its unlock condition). Unlockables hidden on the site show as a secret unlock.
+
 ### `/events`
 The timeline of discoveries and track changes.
 
@@ -271,7 +350,7 @@ Race metrics recorded by the Saphi client.
 
 ## 📣 Submission Feed
 
-Saphira posts every new submission to the channel configured as `channels.submission_feed`, checking once a minute by default. World records get a gold card; other submissions take the colour of the standard they reached. Each post lists the track, mode, category, time, standard reached, character, engine and country one per row beside the player's profile picture (Discord's default avatar if they have none), with the track's banner below and the submission ID and when it was submitted in the footer.
+Saphira posts every new submission to the channel configured as `channels.submission_feed`, checking once a minute by default. World records get a gold card; other submissions take the colour of the standard they reached. Each post lists the track, mode, category, time, standard reached, character, engine and country one per row beside the player's profile picture (Discord's default avatar if they have none), with the track's banner below and the submission ID and when it was submitted in the footer. World records are marked with 🏆, other submissions with 🏁. Time trial runs get a **Watch ghost** button below the card that opens the run in the site's ghost viewer.
 
 ## 👤 Profile Commands
 
