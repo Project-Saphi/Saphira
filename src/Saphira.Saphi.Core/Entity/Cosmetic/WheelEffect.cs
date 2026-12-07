@@ -25,7 +25,7 @@ public class WheelEffect
     [JsonIgnore]
     public IEnumerable<(string Name, WheelEffectLayer Layer)> NamedLayers =>
         new (string Name, WheelEffectLayer? Layer)[] { ("Surface", Surface), ("Marks", Marks), ("Impact", Impact) }
-            .Where(l => l.Layer != null && l.Layer.Type != WheelEffectLayer.NoEffect)
+            .Where(l => l.Layer != null && !string.IsNullOrWhiteSpace(l.Layer.Type) && l.Layer.Type != WheelEffectLayer.NoEffect)
             .Select(l => (l.Name, l.Layer!));
 }
 

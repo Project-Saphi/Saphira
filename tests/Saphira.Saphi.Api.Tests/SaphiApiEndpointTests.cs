@@ -53,7 +53,7 @@ public class SaphiApiEndpointTests
         yield return new("player unlockables", c => c.GetPlayerUnlockablesAsync(9, showLocked: true), "/api/v2/profiles/9/unlockables",
             "show_locked=true");
         yield return new("characters", c => c.GetCharactersAsync(), "/api/v3/characters", "page=1&per_page=500");
-        yield return new("unlockables", c => c.GetUnlockablesAsync(), "/api/v2/unlockables", "");
+        yield return new("unlockables", c => c.GetUnlockablesAsync(), "/api/v2/unlockables", "page=1&per_page=500");
         yield return new("paintjobs", c => c.GetPaintjobsAsync(), "/api/v3/paintjobs", "include_downloads=false&page=1&per_page=500");
         yield return new("skins", c => c.GetSkinsAsync(), "/api/v3/skins", "include_downloads=false&page=1&per_page=500");
         yield return new("wheels", c => c.GetWheelsAsync(), "/api/v3/wheels", "include_downloads=false&page=1&per_page=500");

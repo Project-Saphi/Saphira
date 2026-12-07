@@ -1,6 +1,7 @@
 using Discord.Interactions;
 using Saphira.Discord.Core.Interaction.Autocompletion;
 using Saphira.Discord.Core.Interaction.Precondition;
+using Saphira.Discord.Interaction.Formatting;
 using Saphira.Discord.Interaction.SlashCommand.Metadata;
 using Saphira.Discord.Messaging;
 using Saphira.Discord.Pagination.Component;
@@ -41,7 +42,7 @@ public class PaintjobCommand(ISaphiApiClient client, SaphiCatalog catalog, Pagin
             "Paintjob",
             "paintjobs",
             "paintjob",
-            p => kartTypes.TryGetValue(p.KartTypeId, out var name) ? [$"{MessageTextFormat.Bold("Fits")}: {name}"] : [],
+            p => kartTypes.TryGetValue(p.KartTypeId, out var name) ? [$"{MessageTextFormat.Bold("Fits")}: {SaphiFormat.Escape(name)}"] : [],
             c => c.DefaultPaintjobId);
     }
 }

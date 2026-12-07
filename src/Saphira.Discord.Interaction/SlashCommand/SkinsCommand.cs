@@ -40,6 +40,12 @@ public class SkinsCommand(ISaphiApiClient client, SaphiCatalog catalog, Paginati
         var characters = (await Catalog.GetCharactersAsync()).ToDictionary(c => c.Id, c => c.Name);
         string? characterName = null;
 
+        if (character.HasValue && characters.Count == 0)
+        {
+            await FollowupApiErrorAsync("the characters", null);
+            return;
+        }
+
         if (character.HasValue && !characters.TryGetValue(character.Value, out characterName))
         {
             await FollowupErrorAsync($"There is no character with ID {character}.");
