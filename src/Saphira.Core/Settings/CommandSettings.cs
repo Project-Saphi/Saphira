@@ -22,7 +22,10 @@ public class CommandSettings
         ["sr-history"] = new() { EntriesPerPage = 10 },
         ["standards"] = new() { EntriesPerPage = 12 },
         ["tracks"] = new() { Cooldown = TimeSpan.FromSeconds(30), EntriesPerPage = 12 },
-        ["unlockables"] = new() { EntriesPerPage = 30 }
+        ["unlockables"] = new() { EntriesPerPage = 30 },
+        ["paintjobs"] = new() { EntriesPerPage = 12 },
+        ["skins"] = new() { EntriesPerPage = 12 },
+        ["wheels"] = new() { EntriesPerPage = 12 }
     };
 
     /// <summary>The settings of a command; one that isn't configured gets the defaults of <see cref="CommandOptions"/>.</summary>

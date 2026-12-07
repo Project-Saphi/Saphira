@@ -117,20 +117,49 @@ public class RecentSubmissionCardBuilderTests
             EngineName = "Speed",
             CountryName = "Germany",
             SubmittedAt = "2026-12-06 12:00:00"
-        }).BuildAsync()).Build();
+        }).BuildAsync());
 
         var text = string.Join("\n", Texts(card));
         var media = Media(card);
 
         Assert.Multiple(() =>
         {
-            Assert.That(text, Does.Contain("### New submission by Gar\\_ma"));
+            Assert.That(text, Does.Contain("### 🏁 New submission by Gar\\_ma"));
             Assert.That(text, Does.Contain("**Time**: 1:02.00"));
             Assert.That(text, Does.Contain("**Standard**: ").And.Contain("God"));
             Assert.That(text, Does.Contain("**Country**: :flag_de: Germany"));
             Assert.That(text, Does.Contain("-# Submission #42 · submitted <t:"));
             Assert.That(media, Is.EqualTo(new[] { "https://saphi.example/avatars/927.png", "https://saphi.example/banners/10.png" }));
+            Assert.That(card.Components.Select(c => c.Type), Is.EqualTo(new[] { ComponentType.Container, ComponentType.ActionRow }), "the button is below the card");
+            Assert.That(LinkButtons(card).Single(), Is.EqualTo(("Watch ghost", "https://saphi.example/ghost-viewer/10?submissions%5B0%5D=42&mode=time_trial&autoplay=1")));
         });
+    }
+
+    [Test]
+    public void OnlyTimeTrialRunsHaveAGhostViewer()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(RecentSubmissionCardBuilder.GhostViewerPath(new Submission { Id = 25523, TrackId = 1, GameModeId = GameMode.TimeTrialId }),
+                Is.EqualTo("/ghost-viewer/1?submissions%5B0%5D=25523&mode=time_trial&autoplay=1"));
+            Assert.That(RecentSubmissionCardBuilder.GhostViewerPath(new Submission { Id = 25523, TrackId = 1, GameModeId = RingRally.Id }), Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task ARunOfAnotherModeHasNoGhostButton()
+    {
+        var client = new Mock<ISaphiApiClient>();
+        client.Setup(c => c.ToAbsoluteUrl(It.IsAny<string?>())).Returns((string? p) => p == null ? null : $"https://saphi.example{p}");
+
+        var card = (await new RecentSubmissionCardBuilder(client.Object, new SaphiCatalog(client.Object))
+            .WithSubmission(new Submission { Id = 1, TrackId = 10, GameModeId = RingRally.Id, Name = "Garma", Time = 30 })
+            .WithGameMode(RingRally)
+            .WithTrack(null)
+            .WithAvatarUrl("https://cdn.example/avatar.png")
+            .BuildAsync());
+
+        Assert.That(LinkButtons(card), Is.Empty);
     }
 
     [Test]
@@ -156,7 +185,7 @@ public class RecentSubmissionCardBuilderTests
             .WithGameMode(TimeTrial)
             .WithTrack(track)
             .WithAvatarUrl("https://cdn.example/avatar.png")
-            .BuildAsync()).Build();
+            .BuildAsync());
 
         Assert.Multiple(() =>
         {
@@ -178,7 +207,7 @@ public class RecentSubmissionCardBuilderTests
             .WithGameMode(TimeTrial)
             .WithTrack(null)
             .WithAvatarUrl("https://cdn.example/avatar.png")
-            .BuildAsync()).Build();
+            .BuildAsync());
 
         Assert.Multiple(() =>
         {
@@ -190,6 +219,20 @@ public class RecentSubmissionCardBuilderTests
 
     private static SaphiApiResult<SaphiApiResponse<T>> Ok<T>(params T[] items) =>
         new() { Success = true, Response = new SaphiApiResponse<T> { Data = [.. items] } };
+
+    private static IEnumerable<string> Texts(MessageComponent message) => message.Components.SelectMany(Texts);
+
+    private static IEnumerable<string> Media(MessageComponent message) => message.Components.SelectMany(Media);
+
+    private static IEnumerable<(string? Label, string? Url)> LinkButtons(MessageComponent message) => message.Components.SelectMany(LinkButtons);
+
+    private static IEnumerable<(string? Label, string? Url)> LinkButtons(IMessageComponent component) => component switch
+    {
+        ButtonComponent { Style: ButtonStyle.Link } button => [(button.Label, button.Url)],
+        ContainerComponent container => container.Components.SelectMany(LinkButtons),
+        ActionRowComponent row => row.Components.SelectMany(LinkButtons),
+        _ => []
+    };
 
     private static IEnumerable<string> Texts(IMessageComponent component) => component switch
     {

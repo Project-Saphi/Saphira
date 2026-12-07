@@ -3,15 +3,13 @@ using System.Text.Json.Serialization;
 namespace Saphira.Saphi.Core.Entity.Reference;
 
 /// <summary>
-/// Every reference list in one payload. Only the lists the bot uses are mapped.
+/// Every reference list in one payload. Only the lists the bot uses are mapped. Characters aren't part of it: they
+/// have an endpoint of their own.
 /// </summary>
 public class ReferenceData
 {
     [JsonPropertyName("categories")]
     public List<Category> Categories { get; set; } = [];
-
-    [JsonPropertyName("characters")]
-    public List<Character> Characters { get; set; } = [];
 
     [JsonPropertyName("engines")]
     public List<EngineType> Engines { get; set; } = [];
@@ -27,4 +25,7 @@ public class ReferenceData
 
     [JsonPropertyName("track_types")]
     public List<TrackType> TrackTypes { get; set; } = [];
+
+    [JsonPropertyName("kart_types")]
+    public List<KartType> KartTypes { get; set; } = [];
 }

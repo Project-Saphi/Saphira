@@ -20,6 +20,10 @@ public static class SaphiApiEndpoint
     public const string Events = "api/v3/events";
     public const string Rankings = "api/v3/rankings";
     public const string MetricDefinitions = "api/v3/metrics";
+    public const string Characters = "api/v3/characters";
+    public const string Paintjobs = "api/v3/paintjobs";
+    public const string Skins = "api/v3/skins";
+    public const string Wheels = "api/v3/wheels";
 
     public static string Track(int trackId) => $"{Tracks}/{trackId}";
     public static string TrackLeaderboard(int trackId) => $"{Leaderboards}/{trackId}";
@@ -31,6 +35,7 @@ public static class SaphiApiEndpoint
 
     public const string PlayerSearch = "api/v2/players";
     public const string Countries = "api/v2/countries";
+    public const string Unlockables = "api/v2/unlockables";
 
     public static string PlayerUnlockables(int userId) => $"api/v2/profiles/{userId}/unlockables";
 }

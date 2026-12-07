@@ -11,7 +11,8 @@ namespace Saphira.Discord.Interaction.Cronjob;
 
 /// <summary>
 /// Builds the card the submission feed posts for a recent submission: the base data one per row beside the player's
-/// avatar, the track's banner below, and the submission id and when it was submitted as a footer.
+/// avatar, the track's banner below, and the submission id and when it was submitted as a footer. Time trial runs get a
+/// "Watch ghost" button below the card.
 /// Only the submission is required. The game mode, track and avatar are looked up unless they are given, so a caller
 /// that already has them saves the requests. A builder makes one card; create a new one for the next.
 /// </summary>
@@ -54,7 +55,8 @@ public class RecentSubmissionCardBuilder(ISaphiApiClient client, SaphiCatalog ca
         return this;
     }
 
-    public async Task<ContainerBuilder> BuildAsync()
+    /// <summary>The message to send: the card, and below it the button to the ghost viewer, if the run has one.</summary>
+    public async Task<MessageComponent> BuildAsync()
     {
         var submission = _submission ?? throw new InvalidOperationException("A submission must be set before building.");
 
@@ -66,7 +68,7 @@ public class RecentSubmissionCardBuilder(ISaphiApiClient client, SaphiCatalog ca
 
         var title = submission.IsWorldRecord
             ? $"🏆 New world record by {SaphiFormat.Escape(submission.Name)}"
-            : $"New submission by {SaphiFormat.Escape(submission.Name)}";
+            : $"🏁 New submission by {SaphiFormat.Escape(submission.Name)}";
 
         var rows = new List<string?>
         {
@@ -93,9 +95,19 @@ public class RecentSubmissionCardBuilder(ISaphiApiClient client, SaphiCatalog ca
 
         var submittedAt = SaphiFormat.Relative(submission.SubmittedAt);
 
-        return container.WithSubtext(SaphiFormat.Dotted(
+        container.WithSubtext(SaphiFormat.Dotted(
             $"Submission #{submission.Id}",
             string.IsNullOrEmpty(submittedAt) ? null : $"submitted {submittedAt}"));
+
+        var message = new ComponentBuilderV2().WithContainer(container);
+
+        if (GhostViewerPath(submission) is { } ghostViewerPath && client.ToAbsoluteUrl(ghostViewerPath) is { } ghostViewerUrl)
+        {
+            message.WithActionRow(new ActionRowBuilder()
+                .WithButton("Watch ghost", style: ButtonStyle.Link, url: ghostViewerUrl, emote: new Emoji("👻")));
+        }
+
+        return message.Build();
     }
 
     /// <summary>
@@ -117,6 +129,15 @@ public class RecentSubmissionCardBuilder(ISaphiApiClient client, SaphiCatalog ca
             .OrderBy(s => tierOrder.GetValueOrDefault(s.TierId, s.TierId))
             .FirstOrDefault();
     }
+
+    /// <summary>
+    /// Where the site replays the run's ghost, relative to the site; null for other modes than time trial, which the
+    /// ghost viewer doesn't support.
+    /// </summary>
+    public static string? GhostViewerPath(Submission submission) =>
+        submission.GameModeId == GameMode.TimeTrialId
+            ? $"/ghost-viewer/{submission.TrackId}?submissions%5B0%5D={submission.Id}&mode=time_trial&autoplay=1"
+            : null;
 
     /// <summary>A world record always gets the record colour; otherwise the colour of the standard reached, or the default.</summary>
     public static Color PickColor(Submission submission, TrackStandard? standard)

@@ -21,4 +21,17 @@ public class Character
 
     [JsonPropertyName("submission_count")]
     public int SubmissionCount { get; set; }
+
+    /// <summary>The vehicle the character drives; its paintjob has to fit it.</summary>
+    [JsonPropertyName("kart_type_id")]
+    public int? KartTypeId { get; set; }
+
+    [JsonPropertyName("default_paintjob_id")]
+    public int? DefaultPaintjobId { get; set; }
+
+    [JsonPropertyName("default_skin_id")]
+    public int? DefaultSkinId { get; set; }
+
+    [JsonPropertyName("default_wheels_id")]
+    public int? DefaultWheelsId { get; set; }
 }

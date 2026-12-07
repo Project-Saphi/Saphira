@@ -103,6 +103,22 @@ public class SaphiCatalog(ISaphiApiClient client)
         return [.. gameMode.CategoryIds.Select(id => new Category { Id = id, Name = names.GetValueOrDefault(id, $"Category {id}") })];
     }
 
+    public async Task<List<Character>> GetCharactersAsync()
+    {
+        var result = await client.GetCharactersAsync();
+        return result.Response?.Data ?? [];
+    }
+
+    public async Task<List<KartType>> GetKartTypesAsync() =>
+        (await GetReferenceDataAsync()).KartTypes;
+
+    /// <summary>The unlockables that aren't hidden, by id; empty when the API can't be reached.</summary>
+    public async Task<Dictionary<int, Unlockable>> GetUnlockablesAsync()
+    {
+        var result = await client.GetUnlockablesAsync();
+        return (result.Response?.Data ?? []).ToDictionary(u => u.Id);
+    }
+
     /// <summary>Standard tiers ordered from the hardest to the easiest.</summary>
     public async Task<List<Standard>> GetStandardsAsync() =>
         [.. (await GetReferenceDataAsync()).Standards.OrderBy(s => s.DisplayOrder)];

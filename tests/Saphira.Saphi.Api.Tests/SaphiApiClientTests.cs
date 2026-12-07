@@ -231,4 +231,28 @@ public class SaphiApiClientTests
 
         Assert.That(result.Response!.Data[0].Id, Is.EqualTo(3));
     }
+
+    [Test]
+    public async Task CosmeticsAreReadWithWhatTheyApplyToAndTheirEffects()
+    {
+        _api.Respond = request => FakeSaphiApi.Json(request.RequestUri!.AbsolutePath switch
+        {
+            "/api/v3/skins" => """{"data":[{"id":1,"name":"Doberman Tiny","author":"Garma","author_id":3,"character_id":3,"unlockable_id":null,"thumbnail_url":"/media/thumbnails/original/skin.webp"}],"meta":{"total_pages":1}}""",
+            "/api/v3/paintjobs" => """{"data":[{"id":17,"name":"Champion","author":null,"author_id":null,"kart_type_id":2,"unlockable_id":21}],"meta":{"total_pages":1}}""",
+            _ => """{"data":[{"id":2,"name":"N. Verted","author":"Garma","effect":{"surface":{"type":"roll","colors":["#FF0000"],"strength":100},"marks":{"type":"none"},"impact":{"type":"sparks"}}},{"id":3,"name":"Plain","effect":null}],"meta":{"total_pages":1}}"""
+        });
+
+        var skin = (await _api.Client.GetSkinsAsync()).Response!.Data.Single();
+        var paintjob = (await _api.Client.GetPaintjobsAsync()).Response!.Data.Single();
+        var wheels = (await _api.Client.GetWheelsAsync()).Response!.Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That((skin.Name, skin.Author, skin.CharacterId, skin.UnlockableId), Is.EqualTo(("Doberman Tiny", "Garma", 3, (int?)null)));
+            Assert.That((skin.ThumbnailUrl, paintjob.ThumbnailUrl), Is.EqualTo(("/media/thumbnails/original/skin.webp", (string?)null)));
+            Assert.That((paintjob.Author, paintjob.KartTypeId, paintjob.UnlockableId), Is.EqualTo(((string?)null, 2, (int?)21)));
+            Assert.That(wheels[0].Effect!.Layers.Select(l => l.Type), Is.EqualTo(new[] { "roll", "sparks" }));
+            Assert.That(wheels[1].Effect, Is.Null);
+        });
+    }
 }

@@ -89,7 +89,7 @@ public class SubmissionFeedCronjob(DiscordSocketClient discordClient, ISaphiApiC
                     .WithSubmission(submission)
                     .BuildAsync();
 
-                await textChannel.SendMessageAsync(components: card.ToMessage(), flags: MessageFlags.ComponentsV2, allowedMentions: AllowedMentions.None);
+                await textChannel.SendMessageAsync(components: card, flags: MessageFlags.ComponentsV2, allowedMentions: AllowedMentions.None);
                 _feed.MarkPosted(submission);
             }
             catch (Exception ex)

@@ -5,7 +5,7 @@ namespace Saphira.Core.Settings;
 /// <summary>How long the Saphi API's answers are cached, by kind of data.</summary>
 public class CacheDurationSettings
 {
-    /// <summary>Game modes, collections, track types, countries and metric definitions.</summary>
+    /// <summary>Game modes, collections, track types, characters, countries and metric definitions.</summary>
     [ConfigurationKeyName("reference_data")]
     public TimeSpan ReferenceData { get; set; } = TimeSpan.FromHours(6);
 
@@ -51,4 +51,12 @@ public class CacheDurationSettings
 
     [ConfigurationKeyName("player_unlockables")]
     public TimeSpan PlayerUnlockables { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>Paintjobs, skins and wheels.</summary>
+    [ConfigurationKeyName("cosmetic")]
+    public TimeSpan Cosmetic { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>The unlockables that exist, with their unlock conditions.</summary>
+    [ConfigurationKeyName("unlockable")]
+    public TimeSpan Unlockable { get; set; } = TimeSpan.FromHours(1);
 }

@@ -3,6 +3,7 @@ using Moq;
 using Saphira.Core.Logging;
 using Saphira.Discord.Core.Interaction.Autocompletion.ValueProvider;
 using Saphira.Saphi.Api;
+using Saphira.Saphi.Core.Entity.Cosmetic;
 using Saphira.Saphi.Core.Entity.Reference;
 using Saphira.Saphi.Core.Entity.Track;
 using Saphira.Saphi.Core.Entity.User;
@@ -111,15 +112,56 @@ public class ValueProviderTests
     {
         _client.Setup(c => c.GetReferenceDataAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new ReferenceData
         {
-            Characters = [new Character { Id = 1, Name = "Crash Bandicoot" }],
             Engines = [new EngineType { Id = 2, Name = "Speed" }]
         }));
+        _client.Setup(c => c.GetCharactersAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new Character { Id = 1, Name = "Crash Bandicoot" }));
 
         Assert.Multiple(async () =>
         {
             Assert.That(Pairs(await new CharacterValueProvider(_catalog).GetValuesAsync()), Is.EqualTo(new[] { (1, "Crash Bandicoot") }));
             Assert.That(Pairs(await new EngineValueProvider(_catalog).GetValuesAsync()), Is.EqualTo(new[] { (2, "Speed") }));
             Assert.That(Pairs(await new CategoryValueProvider(_catalog).GetValuesAsync()), Is.EqualTo(new[] { (1, "Course"), (2, "Lap") }));
+        });
+    }
+
+    [Test]
+    public async Task CosmeticsAreListedByNameWithWhatTheyApplyTo()
+    {
+        _client.Setup(c => c.GetReferenceDataAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new ReferenceData
+        {
+            KartTypes = [new KartType { Id = 1, Name = "Kart" }, new KartType { Id = 2, Name = "Hovercraft" }]
+        }));
+        _client.Setup(c => c.GetCharactersAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new Character { Id = 3, Name = "Tiny Tiger" }));
+        _client.Setup(c => c.GetPaintjobsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(
+            new Paintjob { Id = 2, Name = "Saphi Blue", KartTypeId = 2 },
+            new Paintjob { Id = 1, Name = "crash blue", KartTypeId = 1 },
+            new Paintjob { Id = 3, Name = "Odd", KartTypeId = 9 }));
+        _client.Setup(c => c.GetSkinsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new Skin { Id = 1, Name = "Doberman Tiny", CharacterId = 3 }));
+        _client.Setup(c => c.GetWheelsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Ok(new Wheels { Id = 2, Name = "N. Verted" }));
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(Pairs(await new PaintjobValueProvider(_client.Object, _catalog).GetValuesAsync()),
+                Is.EqualTo(new[] { (1, "crash blue · Kart"), (3, "Odd"), (2, "Saphi Blue · Hovercraft") }));
+            Assert.That(Pairs(await new SkinValueProvider(_client.Object, _catalog).GetValuesAsync()), Is.EqualTo(new[] { (1, "Doberman Tiny · Tiny Tiger") }));
+            Assert.That(Pairs(await new WheelsValueProvider(_client.Object).GetValuesAsync()), Is.EqualTo(new[] { (2, "N. Verted") }));
+        });
+    }
+
+    [Test]
+    public async Task CosmeticProvidersGiveNothingWhenTheApiFails()
+    {
+        _client.Setup(c => c.GetPaintjobsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Paintjob>());
+        _client.Setup(c => c.GetSkinsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Skin>());
+        _client.Setup(c => c.GetWheelsAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Wheels>());
+        _client.Setup(c => c.GetCharactersAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<Character>());
+        _client.Setup(c => c.GetReferenceDataAsync(It.IsAny<bool>())).ReturnsAsync(ApiResults.Failed<ReferenceData>());
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(await new PaintjobValueProvider(_client.Object, _catalog).GetValuesAsync(), Is.Empty);
+            Assert.That(await new SkinValueProvider(_client.Object, _catalog).GetValuesAsync(), Is.Empty);
+            Assert.That(await new WheelsValueProvider(_client.Object).GetValuesAsync(), Is.Empty);
         });
     }
 

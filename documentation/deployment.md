@@ -34,9 +34,16 @@ And that's it, you've successfully deployed Saphira!
 
 Saphira is relatively stateless and all necessary states are maintained in-memory. Restarting Saphira and losing all states is not an issue since only a handful states are kept in-memory, such as command cooldowns. These states can easily be discarded.
 
-To update Saphira, just pull the newest commit and then update the docker container:
+To update Saphira, pull the newest commit and rebuild the container. Without `--build`, Docker keeps running the old image:
 
 ```bash
-$ docker-compose -f docker-compose.yml down
-$ docker-compose -f docker-compose.yml up
+$ git pull
+$ cd deploy
+$ docker compose up -d --build
+```
+
+`config.json` is mounted into the container, so after changing only the configuration a restart is enough:
+
+```bash
+$ docker compose restart saphira
 ```
