@@ -75,8 +75,8 @@ public class InteractionHandlerTests
             .Select(i =>
             {
                 var parameters = i.Method.GetParameters();
-                var text = (string) i.Arguments[Array.FindIndex(parameters, p => p.Name == "text")];
-                var ephemeral = (bool) i.Arguments[Array.FindIndex(parameters, p => p.Name == "ephemeral")];
+                var text = (string) i.Arguments[Array.FindIndex(parameters, p => p.Name == "text")]!;
+                var ephemeral = (bool) i.Arguments[Array.FindIndex(parameters, p => p.Name == "ephemeral")]!;
                 return (text, ephemeral);
             })];
 

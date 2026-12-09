@@ -67,7 +67,7 @@ public class PaginationControlTests
             {
                 var parameters = i.Method.GetParameters();
                 Assert.That(i.Arguments[Array.FindIndex(parameters, p => p.Name == "ephemeral")], Is.True, "only the user who pressed sees it");
-                return (string) i.Arguments[Array.FindIndex(parameters, p => p.Name == "text")];
+                return (string) i.Arguments[Array.FindIndex(parameters, p => p.Name == "text")]!;
             })];
 
     private static bool Deferred(Mock<IComponentInteraction> component) =>
@@ -257,7 +257,7 @@ public class PaginationInteractionTests
     private List<string> Responses() =>
         [.. _component.Invocations
             .Where(i => i.Method.Name == "RespondAsync")
-            .Select(i => (string) i.Arguments[0])];
+            .Select(i => (string) i.Arguments[0]!)];
 
     [Test]
     public async Task AnInvalidIdIsRefused()

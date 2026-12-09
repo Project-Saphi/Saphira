@@ -140,12 +140,12 @@ public class BotTrapTests
     }
 
     private int Bans(ulong userId) =>
-        _guild.Invocations.Count(i => i.Method.Name == nameof(IGuild.AddBanAsync) && ((IUser) i.Arguments[0]).Id == userId);
+        _guild.Invocations.Count(i => i.Method.Name == nameof(IGuild.AddBanAsync) && ((IUser) i.Arguments[0]!).Id == userId);
 
     private List<Embed> Announcements() =>
         [.. _channel.Invocations
             .Where(i => i.Method.Name == nameof(ITextChannel.SendMessageAsync))
-            .Select(i => (Embed) i.Arguments[Array.FindIndex(i.Method.GetParameters(), p => p.Name == "embed")])];
+            .Select(i => (Embed) i.Arguments[Array.FindIndex(i.Method.GetParameters(), p => p.Name == "embed")]!)];
 
     [Test]
     public async Task TheAuthorIsBannedWithTheirRecentMessagesAndTheBanIsAnnounced()

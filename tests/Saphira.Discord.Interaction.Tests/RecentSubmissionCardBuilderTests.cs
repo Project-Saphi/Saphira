@@ -163,11 +163,11 @@ public class RecentSubmissionCardBuilderTests
     }
 
     [Test]
-    public void BuildingWithoutASubmissionFails()
+    public async Task BuildingWithoutASubmissionFails()
     {
         var client = new Mock<ISaphiApiClient>();
 
-        Assert.ThrowsAsync<InvalidOperationException>(() => new RecentSubmissionCardBuilder(client.Object, new SaphiCatalog(client.Object)).BuildAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new RecentSubmissionCardBuilder(client.Object, new SaphiCatalog(client.Object)).BuildAsync());
     }
 
     [Test]
