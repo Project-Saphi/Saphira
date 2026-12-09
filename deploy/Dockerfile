@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /source
 
 COPY Saphira.sln ./
@@ -8,7 +8,7 @@ RUN dotnet restore src/Saphira/Saphira.csproj
 RUN dotnet build src/Saphira/Saphira.csproj -c Release --no-restore
 RUN dotnet publish src/Saphira/Saphira.csproj -c Release -o /app --no-build
 
-FROM mcr.microsoft.com/dotnet/runtime:9.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 WORKDIR /app
 
 COPY --from=build /app .

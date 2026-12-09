@@ -206,12 +206,12 @@ public class PaginatedCardBuilderTests
     }
 
     [Test]
-    public void BuildingWithoutItemsOrARendererFails()
+    public async Task BuildingWithoutItemsOrARendererFails()
     {
-        Assert.Multiple(() =>
+        await Assert.MultipleAsync(async () =>
         {
-            Assert.ThrowsAsync<InvalidOperationException>(() => new PaginatedCardBuilder<int>(_handler).WithItems(Items).BuildAsync());
-            Assert.ThrowsAsync<InvalidOperationException>(() => Builder().BuildAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new PaginatedCardBuilder<int>(_handler).WithItems(Items).BuildAsync());
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Builder().BuildAsync());
         });
     }
 
