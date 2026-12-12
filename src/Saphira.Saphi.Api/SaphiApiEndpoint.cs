@@ -24,6 +24,7 @@ public static class SaphiApiEndpoint
     public const string Paintjobs = "api/v3/paintjobs";
     public const string Skins = "api/v3/skins";
     public const string Wheels = "api/v3/wheels";
+    public const string WikiSearch = "api/v3/wiki/search";
 
     public static string Track(int trackId) => $"{Tracks}/{trackId}";
     public static string TrackLeaderboard(int trackId) => $"{Leaderboards}/{trackId}";

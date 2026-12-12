@@ -70,7 +70,7 @@ Get detailed information about the current server.
 
 ## 🏁 Saphi Commands
 
-All Saphi commands read from the Saphi REST API (v3 wherever an endpoint exists, v2 otherwise) and answer with a Components V2 card, or an embed where fields side by side read better (/achievements, /metrics, /track, /tracks, /paintjob, /paintjobs, /skin, /skins, /wheel, /wheels, /pbs, /help). Paged results have ◀ ▶ buttons, and where a result has several views (game modes, categories, ranking types, locked/unlocked) dropdowns below the result change the view without running the command again, each with an icon per option and the active one preselected. On most commands only the person who ran the command can use these controls; they expire after 10 minutes.
+All Saphi commands read from the Saphi REST API (v3 wherever an endpoint exists, v2 otherwise) and answer with a Components V2 card, or an embed where fields side by side read better (/achievements, /metrics, /track, /tracks, /paintjob, /paintjobs, /skin, /skins, /wheel, /wheels, /pbs, /ask, /help). Paged results have ◀ ▶ buttons, and where a result has several views (game modes, categories, ranking types, locked/unlocked) dropdowns below the result change the view without running the command again, each with an icon per option and the active one preselected. On most commands only the person who ran the command can use these controls; they expire after 10 minutes.
 
 **Shared options**
 
@@ -82,6 +82,19 @@ Most commands accept the same optional filters. Leaving them off uses the same d
 - `track` - Autocomplete lists every track of every collection, e.g. `Drive Thru Danger · Saphi Tracks`.
 
 **Cooldown:** 15 seconds unless stated otherwise (team members exempt). Cooldowns, page sizes and how long the controls work are defaults that can be changed in the [configuration](./setup.md#configuration).
+
+### `/ask`
+Searches the website's wiki and installation guide for an answer.
+
+**Usage:**
+```
+/ask question:<question or keywords>
+```
+
+**Response:**
+- The question, then the best matching section: its title, where it is in the wiki, its text and a link to read on. Tables are shown as lists
+- Links to up to two other sections that match about as well
+- If the wiki has nothing on it, a note with a link to the wiki
 
 ### `/leaderboard`
 The leaderboard of one track.

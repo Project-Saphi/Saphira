@@ -57,6 +57,8 @@ public class SaphiApiEndpointTests
         yield return new("paintjobs", c => c.GetPaintjobsAsync(), "/api/v3/paintjobs", "include_downloads=false&page=1&per_page=500");
         yield return new("skins", c => c.GetSkinsAsync(), "/api/v3/skins", "include_downloads=false&page=1&per_page=500");
         yield return new("wheels", c => c.GetWheelsAsync(), "/api/v3/wheels", "include_downloads=false&page=1&per_page=500");
+        yield return new("wiki search", c => c.SearchWikiAsync("60 fps & lag?", page: 2, perPage: 3), "/api/v3/wiki/search",
+            "q=60+fps+%26+lag%3f&page=2&per_page=3");
         yield return new("rankings", c => c.GetRankingsAsync(RankingType.Points, collectionId: 1, gameModeId: 2, categoryName: "Lap", countryId: 3, engineId: 4, page: 5, perPage: 6),
             "/api/v3/rankings/points", "type=player&collection_id=1&game_mode_id=2&category=lap&country_id=3&engine_id=4&page=5&per_page=6");
     }

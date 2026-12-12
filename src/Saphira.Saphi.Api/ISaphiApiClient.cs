@@ -7,6 +7,7 @@ using Saphira.Saphi.Core.Entity.Ranking;
 using Saphira.Saphi.Core.Entity.Reference;
 using Saphira.Saphi.Core.Entity.Track;
 using Saphira.Saphi.Core.Entity.User;
+using Saphira.Saphi.Core.Entity.Wiki;
 
 namespace Saphira.Saphi.Api;
 
@@ -160,6 +161,14 @@ public interface ISaphiApiClient
     Task<SaphiApiResult<SaphiApiResponse<Skin>>> GetSkinsAsync(bool forceRefresh = false);
 
     Task<SaphiApiResult<SaphiApiResponse<Wheels>>> GetWheelsAsync(bool forceRefresh = false);
+
+    // Wiki
+
+    /// <summary>
+    /// Searches the wiki and the installation guide for keywords or a whole question of at most 200 characters, best
+    /// match first. Finding nothing is a success without data.
+    /// </summary>
+    Task<SaphiApiResult<SaphiApiResponse<WikiSearchResult>>> SearchWikiAsync(string query, int? page = null, int? perPage = null, bool forceRefresh = false);
 
     // Rankings
 

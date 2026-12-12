@@ -14,6 +14,7 @@ using Saphira.Saphi.Core.Entity.Ranking;
 using Saphira.Saphi.Core.Entity.Reference;
 using Saphira.Saphi.Core.Entity.Track;
 using Saphira.Saphi.Core.Entity.User;
+using Saphira.Saphi.Core.Entity.Wiki;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -263,6 +264,12 @@ public class SaphiApiClient : ISaphiApiClient
 
     public Task<SaphiApiResult<SaphiApiResponse<Wheels>>> GetWheelsAsync(bool forceRefresh = false) =>
         GetAllPagesAsync<Wheels>(SaphiApiEndpoint.Wheels, _cacheDurations.Cosmetic, forceRefresh, ("include_downloads", false));
+
+    public Task<SaphiApiResult<SaphiApiResponse<WikiSearchResult>>> SearchWikiAsync(string query, int? page = null, int? perPage = null, bool forceRefresh = false) =>
+        GetAsync<SaphiApiResponse<WikiSearchResult>>(SaphiApiEndpoint.WikiSearch, _cacheDurations.WikiSearch, forceRefresh,
+            ("q", query),
+            ("page", page),
+            ("per_page", perPage));
 
     public Task<SaphiApiResult<SaphiApiResponse<RankingEntry, RankingMeta>>> GetRankingsAsync(
         RankingType rankingType,

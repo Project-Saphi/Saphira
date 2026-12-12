@@ -87,7 +87,8 @@
       "player_metrics": "00:10:00",
       "player_unlockables": "00:10:00",
       "cosmetic": "00:30:00",
-      "unlockable": "01:00:00"
+      "unlockable": "01:00:00",
+      "wiki_search": "00:10:00"
     }
   }
 }

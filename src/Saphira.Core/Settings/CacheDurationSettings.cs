@@ -59,4 +59,7 @@ public class CacheDurationSettings
     /// <summary>The unlockables that exist, with their unlock conditions.</summary>
     [ConfigurationKeyName("unlockable")]
     public TimeSpan Unlockable { get; set; } = TimeSpan.FromHours(1);
+
+    [ConfigurationKeyName("wiki_search")]
+    public TimeSpan WikiSearch { get; set; } = TimeSpan.FromMinutes(10);
 }
